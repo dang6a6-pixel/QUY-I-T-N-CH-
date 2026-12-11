@@ -1,0 +1,3050 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ thống Đối chiếu Chương trình Đào tạo &amp; Xét Quy đổi Môn học</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #f8fafc 50%, #ecfeff 100%);
+      color: #0f172a;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+    .dropzone-active {
+      border-color: #0284c7 !important;
+      background-color: #e0f2fe !important;
+    }
+    .row-dragging {
+      opacity: 0.45;
+      background-color: #e0f2fe !important;
+    }
+    .drop-target-above {
+      box-shadow: inset 0 3px 0 0 #0284c7 !important;
+    }
+    .drop-target-below {
+      box-shadow: inset 0 -3px 0 0 #0284c7 !important;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f0f9ff;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #bae6fd;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-100 selection:text-sky-950">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-sky-200/80 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-900 via-sky-700 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-sky-600/20 shrink-0">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">
+              Đối chiếu CTĐT &amp; Xét Quy đổi Môn học
+            </h1>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 shrink-0">
+              <i data-lucide="sparkles" class="w-3 h-3 text-cyan-600"></i>
+              Quy trình 5 bước AI
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block truncate">
+            Trích xuất bảng điểm, quy đổi ĐVHT sang Tín chỉ, chỉnh sửa trực tiếp &amp; xuất file Excel chuẩn
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnRulesModal" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-sky-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition cursor-pointer">
+          <i data-lucide="book-open-check" class="w-4 h-4 text-sky-600"></i>
+          <span class="hidden md:inline">Quy tắc quy đổi</span>
+        </button>
+        <button id="btnDownloadSample" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-sky-700 to-cyan-600 hover:from-sky-800 hover:to-cyan-700 shadow-sm transition cursor-pointer">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Tải file Excel mẫu</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 1. KHU VỰC NHẬP LIỆU -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Cột 1: Ảnh bảng điểm -->
+      <div class="bg-white rounded-2xl border border-sky-200/80 shadow-sm p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-800 to-sky-600 text-white text-sm font-bold flex items-center justify-center shrink-0">1</span>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Ảnh chụp Bảng điểm Sinh viên</h2>
+                <p class="text-xs text-slate-500">Hỗ trợ tải nhiều trang bảng điểm (JPG, PNG, WEBP)</p>
+              </div>
+            </div>
+            <span id="imageCountBadge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+              0 ảnh
+            </span>
+          </div>
+
+          <div id="imageDropzone"
+            class="border-2 border-dashed border-sky-300 hover:border-sky-500 rounded-2xl p-6 text-center transition cursor-pointer bg-sky-50/40 hover:bg-sky-50">
+            <input id="imageInput" type="file" accept="image/*" multiple class="hidden" />
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-100 to-cyan-100 text-sky-600 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="image-plus" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">Kéo thả ảnh bảng điểm vào đây hoặc <span class="text-sky-600 underline">chọn tệp</span></p>
+            <p class="text-xs text-slate-500 mt-1">Có thể xoay ảnh 90° hoặc bấm xem phóng to ngay sau khi tải lên</p>
+          </div>
+
+          <div id="imagePreviewGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4 hidden"></div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>Tự động đọc trực tiếp từ ảnh tải lên</span>
+          </span>
+          <div class="flex items-center gap-3">
+            <button id="btnLoadDemoData" type="button" class="text-sky-600 hover:text-sky-800 font-semibold cursor-pointer">
+              Chạy thử dữ liệu mẫu →
+            </button>
+            <button id="btnClearImages" type="button" class="text-rose-600 hover:text-rose-700 font-medium hidden cursor-pointer">
+              Xóa tất cả
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cột 2: File Excel CTĐT -->
+      <div class="bg-white rounded-2xl border border-sky-200/80 shadow-sm p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-600 to-cyan-500 text-white text-sm font-bold flex items-center justify-center shrink-0">2</span>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">File Excel Chương trình Đào tạo Đối sánh</h2>
+                <p class="text-xs text-slate-500">Tải lên biểu mẫu chương trình đào tạo đích (.xlsx, .xls)</p>
+              </div>
+            </div>
+            <span id="excelStatusBadge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+              Chưa chọn file
+            </span>
+          </div>
+
+          <div id="excelDropzone"
+            class="border-2 border-dashed border-sky-300 hover:border-cyan-500 rounded-2xl p-6 text-center transition cursor-pointer bg-sky-50/40 hover:bg-cyan-50/60">
+            <input id="excelInput" type="file" accept=".xlsx,.xls,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" />
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-100 to-teal-100 text-cyan-700 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="file-up" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">Kéo thả file Excel (.xlsx, .xls) vào đây hoặc <span class="text-sky-600 underline">chọn tệp</span></p>
+            <p class="text-xs text-slate-500 mt-1">Tự động quét Sheet, nhận diện cột động &amp; giữ nguyên định dạng biểu mẫu</p>
+          </div>
+
+          <div id="excelErrorBox" class="mt-3 hidden rounded-xl bg-rose-50 border border-rose-300 p-3.5 text-xs text-rose-800 flex items-start gap-2.5">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+            <div id="excelErrorText" class="leading-relaxed"></div>
+          </div>
+
+          <div id="excelStructureBox" class="mt-4 hidden rounded-xl bg-sky-50/60 border border-sky-200 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="file-check-2" class="w-4 h-4 text-cyan-600 shrink-0"></i>
+                <span id="excelFileName" class="text-sm font-semibold text-slate-800 truncate">file.xlsx</span>
+              </div>
+              <button id="btnRemoveExcel" type="button" class="text-xs text-rose-600 hover:text-rose-700 font-medium shrink-0 cursor-pointer">
+                Đổi file
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-white rounded-lg p-2 border border-sky-200/70">
+                <div class="text-[11px] text-slate-500">Trang tính (Sheet)</div>
+                <select id="excelSheetSelect" class="mt-0.5 w-full text-xs font-bold text-slate-800 bg-transparent text-center focus:outline-none cursor-pointer"></select>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-sky-200/70">
+                <div class="text-[11px] text-slate-500">Học phần đích</div>
+                <div id="excelCourseCount" class="text-xs font-bold text-sky-700 mt-0.5">0 môn</div>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-sky-200/70">
+                <div class="text-[11px] text-slate-500">Dòng Header</div>
+                <div id="excelHeaderRow" class="text-xs font-bold text-slate-800 mt-0.5">—</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-[11px] font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                <i data-lucide="columns-3" class="w-3.5 h-3.5 text-sky-600"></i>
+                Sơ đồ Ánh xạ Cột Động (Dynamic Column Mapping):
+              </div>
+              <div id="columnMappingChips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-sky-100 flex items-center justify-between text-xs text-slate-500">
+          <span>Tự chọn: 2 TC/môn • Cột SUM tự chọn = 18</span>
+          <button id="btnUseBuiltInTemplate" type="button" class="text-sky-600 hover:text-sky-800 font-semibold cursor-pointer">
+            Dùng biểu mẫu chuẩn ngay →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. THANH TIẾN TRÌNH 5 BƯỚC & NÚT CHẠY -->
+    <section class="bg-white rounded-2xl border border-sky-200/80 shadow-sm p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="workflow" class="w-5 h-5 text-sky-600"></i>
+            Quy trình Thẩm định &amp; Quy đổi 5 Bước
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Trích xuất thông tin, kiểm định điều kiện dừng khẩn cấp, quy đổi ĐVHT → TC và đối chiếu từng học phần
+          </p>
+        </div>
+
+        <button id="btnRunProcess" type="button"
+          class="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-sky-800 via-sky-600 to-cyan-500 hover:from-sky-900 hover:via-sky-700 hover:to-cyan-600 shadow-lg shadow-sky-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0">
+          <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+          <span id="btnRunText">Bắt đầu Đối chiếu &amp; Xét Quy đổi</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div id="stepCard1" class="rounded-xl border border-sky-100 bg-sky-50/40 p-3.5 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Bước 1</span>
+            <span id="stepIcon1" class="w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold">1</span>
+          </div>
+          <div class="text-sm font-bold text-slate-800">Thông tin chung</div>
+          <p id="stepDesc1" class="text-xs text-slate-500 mt-1">Họ tên, Trường, Ngành, Trình độ, Năm TN, HTĐT</p>
+        </div>
+
+        <div id="stepCard2" class="rounded-xl border border-sky-100 bg-sky-50/40 p-3.5 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Bước 2</span>
+            <span id="stepIcon2" class="w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold">2</span>
+          </div>
+          <div class="text-sm font-bold text-slate-800">Trích xuất học phần</div>
+          <p id="stepDesc2" class="text-xs text-slate-500 mt-1">Tên môn, ĐVHT/TC, điểm cao nhất &amp; loại hệ</p>
+        </div>
+
+        <div id="stepCard3" class="rounded-xl border border-sky-100 bg-sky-50/40 p-3.5 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Bước 3</span>
+            <span id="stepIcon3" class="w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold">3</span>
+          </div>
+          <div class="text-sm font-bold text-slate-800">Kiểm định khẩn cấp</div>
+          <p id="stepDesc3" class="text-xs text-slate-500 mt-1">Kiểm tra ảnh mờ/lóa sáng &amp; hệ Mô-đun</p>
+        </div>
+
+        <div id="stepCard4" class="rounded-xl border border-sky-100 bg-sky-50/40 p-3.5 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Bước 4</span>
+            <span id="stepIcon4" class="w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold">4</span>
+          </div>
+          <div class="text-sm font-bold text-slate-800">Quy đổi ĐVHT → TC</div>
+          <p id="stepDesc4" class="text-xs text-slate-500 mt-1">Chèn cột Số ĐVHT &amp; tính tín chỉ chuẩn</p>
+        </div>
+
+        <div id="stepCard5" class="rounded-xl border border-sky-100 bg-sky-50/40 p-3.5 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Bước 5</span>
+            <span id="stepIcon5" class="w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold">5</span>
+          </div>
+          <div class="text-sm font-bold text-slate-800">Đối chiếu &amp; Xuất Excel</div>
+          <p id="stepDesc5" class="text-xs text-slate-500 mt-1">LLCT, ghép bù TC, định dạng &amp; SUM</p>
+        </div>
+      </div>
+
+      <!-- CẢNH BÁO DỪNG KHẨN CẤP (STOP CONDITION) -->
+      <div id="stopConditionAlert" class="hidden rounded-2xl bg-rose-50 border-2 border-rose-500 p-5 shadow-md">
+        <div class="flex items-start gap-4">
+          <div class="w-11 h-11 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="octagon-alert" class="w-6 h-6"></i>
+          </div>
+          <div class="flex-1">
+            <h3 id="stopConditionTitle" class="text-base sm:text-lg font-extrabold text-rose-900">
+              ⚠️ CẢNH BÁO DỪNG: BẢNG ĐIỂM SỬ DỤNG HỆ MÔ-ĐUN, KHÔNG THỂ TỰ QUY ĐỔI
+            </h3>
+            <p id="stopConditionReason" class="text-sm text-rose-800 mt-1.5 leading-relaxed">
+              Hệ thống đã dừng quy trình ngay tại Bước 3 và khóa chức năng xuất file Excel.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. KHU VỰC KẾT QUẢ & CHỈNH SỬA TRỰC QUAN -->
+    <section id="resultsSection" class="hidden space-y-6">
+
+      <!-- Hồ sơ sinh viên -->
+      <div class="bg-white rounded-2xl border border-sky-200/80 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-sky-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+              <i data-lucide="user-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Hồ sơ Sinh viên &amp; Hệ quy đổi Trích xuất</h3>
+              <p class="text-xs text-slate-500">Thông tin được điền tự động vào phần Header của biểu mẫu Excel (thiếu để trống)</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnViewExtractedCourses" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-sky-800 hover:bg-sky-50 border border-sky-300 transition cursor-pointer">
+              <i data-lucide="list-checks" class="w-3.5 h-3.5 text-sky-600"></i>
+              <span>Bảng điểm đã trích xuất (<span id="extractedCoursesCountBadge">0</span> môn)</span>
+            </button>
+            <div id="creditSystemBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">
+              Hệ Tín chỉ (TC)
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="rounded-xl bg-sky-50/40 p-3.5 border border-sky-200/60">
+            <label class="block text-xs text-slate-500">Họ và Tên</label>
+            <input id="infoHoTen" type="text" placeholder="(Để trống nếu thiếu)"
+              class="mt-1 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="rounded-xl bg-sky-50/40 p-3.5 border border-sky-200/60">
+            <label class="block text-xs text-slate-500">Trường đào tạo</label>
+            <input id="infoTruong" type="text" placeholder="(Để trống nếu thiếu)"
+              class="mt-1 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="rounded-xl bg-sky-50/40 p-3.5 border border-sky-200/60">
+            <label class="block text-xs text-slate-500">Ngành / Chuyên ngành</label>
+            <input id="infoNganh" type="text" placeholder="(Để trống nếu thiếu)"
+              class="mt-1 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="rounded-xl bg-sky-50/40 p-3.5 border border-sky-200/60">
+            <label class="block text-xs text-slate-500">Trình độ</label>
+            <input id="infoTrinhDo" type="text" placeholder="(Để trống nếu thiếu)"
+              class="mt-1 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="rounded-xl bg-sky-50/40 p-3.5 border border-sky-200/60">
+            <label class="block text-xs text-slate-500">Năm tốt nghiệp</label>
+            <input id="infoNamTN" type="text" placeholder="(Để trống nếu thiếu)"
+              class="mt-1 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="rounded-xl bg-sky-50/40 p-3.5 border border-sky-200/60">
+            <label class="block text-xs text-slate-500">Hình thức đào tạo (HTĐT)</label>
+            <input id="infoHTDT" type="text" placeholder="(Để trống nếu thiếu)"
+              class="mt-1 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Thẻ thống kê -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Tương đương</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1"><span id="statEquivCount">0</span> <span class="text-sm font-medium text-slate-500">học phần</span></div>
+            <div class="text-xs text-emerald-700 font-semibold mt-1">Tổng: <span id="statEquivTC">0</span> tín chỉ đích</div>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-[#C6EFCE] text-[#006100] flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-amber-200 shadow-sm p-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-amber-700">Cần xem xét</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1"><span id="statReviewCount">0</span> <span class="text-sm font-medium text-slate-500">học phần</span></div>
+            <div class="text-xs text-amber-700 font-semibold mt-1">Tổng: <span id="statReviewTC">0</span> tín chỉ đích</div>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-[#FFEB9C] text-[#9C6500] flex items-center justify-center">
+            <i data-lucide="alert-circle" class="w-6 h-6"></i>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-rose-200 shadow-sm p-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-rose-700">Không tìm thấy</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1"><span id="statNotFoundCount">0</span> <span class="text-sm font-medium text-slate-500">học phần</span></div>
+            <div class="text-xs text-rose-700 font-semibold mt-1">Tổng: <span id="statNotFoundTC">0</span> tín chỉ đích</div>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-[#FFC7CE] text-[#9C0006] flex items-center justify-center">
+            <i data-lucide="search-x" class="w-6 h-6"></i>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Không được miễn</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1"><span id="statNotExemptCount">0</span> <span class="text-sm font-medium text-slate-500">học phần</span></div>
+            <div class="text-xs text-slate-600 font-semibold mt-1">Tổng: <span id="statNotExemptTC">0</span> tín chỉ đích</div>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-[#E0E0E0] text-[#333333] flex items-center justify-center">
+            <i data-lucide="shield-ban" class="w-6 h-6"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng chỉnh sửa trực tiếp & Xuất Excel -->
+      <div class="bg-white rounded-2xl border border-sky-200/80 shadow-sm overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-sky-100 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-slate-900">Bảng Xem trước &amp; Chỉnh sửa Kết quả Đối chiếu</h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Sửa trực tiếp từng ô, kéo thả hoặc bấm ↑↓ để đổi vị trí dòng, thêm/xóa học phần trước khi xuất Excel
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="relative flex-1 sm:flex-initial min-w-[200px]">
+                <i data-lucide="search" class="w-4 h-4 text-sky-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="searchInput" type="text" placeholder="Tìm tên môn, mã HP..."
+                  class="w-full pl-9 pr-3 py-2 rounded-xl border border-sky-200 text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+              </div>
+
+              <select id="statusFilter"
+                class="px-3 py-2 rounded-xl border border-sky-200 text-xs sm:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:border-sky-500 cursor-pointer">
+                <option value="ALL">Tất cả kết luận</option>
+                <option value="Tương đương">Tương đương</option>
+                <option value="Cần xem xét">Cần xem xét</option>
+                <option value="Không tìm thấy">Không tìm thấy</option>
+                <option value="Không được miễn">Không được miễn</option>
+              </select>
+
+              <button id="btnExportExcel" type="button"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-sky-700 via-sky-600 to-cyan-500 hover:from-sky-800 hover:to-cyan-600 shadow-md shadow-sky-600/20 transition cursor-pointer">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Tải xuống File Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-sky-100 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnOpenAddCourseModal" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition cursor-pointer">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                <span>Thêm học phần quy đổi</span>
+              </button>
+
+              <button id="btnDeleteSelectedRows" type="button"
+                class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-100 hover:bg-rose-200 border border-rose-300 transition cursor-pointer">
+                <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
+                <span>Xóa dòng đã chọn (<span id="selectedRowsCount">0</span>)</span>
+              </button>
+
+              <button id="btnDeleteNotFoundRows" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Xóa môn "Không tìm thấy"</span>
+              </button>
+
+              <button id="btnDeleteAllNonEquivRows" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer">
+                <i data-lucide="filter-x" class="w-3.5 h-3.5"></i>
+                <span>Xóa tất cả môn không quy đổi được</span>
+              </button>
+
+              <button id="btnUndoEdit" type="button" disabled
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <span>Hoàn tác</span>
+              </button>
+            </div>
+
+            <div class="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 font-semibold">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-cyan-600"></i>
+                Tự chọn: 2 TC/môn • Tối đa <span id="electiveMatchedCounter" class="font-bold">0</span>/18 TC (SUM = 18)
+              </span>
+              <span>Hiển thị: <strong id="visibleRowCounter" class="text-slate-800">0</strong> dòng</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-gradient-to-r from-sky-900 via-sky-800 to-cyan-700 text-white text-xs uppercase tracking-wider">
+                <th class="py-3 px-2 text-center border-r border-sky-600/60 w-9">
+                  <input id="selectAllRowsCheckbox" type="checkbox" class="w-3.5 h-3.5 rounded border-sky-300 text-sky-600 cursor-pointer" />
+                </th>
+                <th class="py-3 px-1.5 text-center border-r border-sky-600/60 w-20">Vị trí</th>
+                <th class="py-3 px-2.5 text-center border-r border-sky-600/60 w-12">TT</th>
+                <th class="py-3 px-3 border-r border-sky-600/60 min-w-[200px]">Tên học phần (Đã học)</th>
+                <th class="py-3 px-2 text-center border-r border-sky-600/60 w-16">Điểm</th>
+                <th class="py-3 px-2 text-center border-r border-sky-600/60 w-16">Số TC</th>
+                <th id="thDvhtCol" class="py-3 px-2 text-center border-r border-sky-600/60 w-20">Số ĐVHT</th>
+                <th class="py-3 px-2.5 text-center border-r border-sky-600/60 w-24">Mã HP</th>
+                <th class="py-3 px-3 border-r border-sky-600/60 min-w-[210px]">Tên học phần (CTĐT mới)</th>
+                <th class="py-3 px-2 text-center border-r border-sky-600/60 w-14">BB</th>
+                <th class="py-3 px-2 text-center border-r border-sky-600/60 w-20">TC (Max 18)</th>
+                <th class="py-3 px-2.5 text-center border-r border-sky-600/60 w-40">Kết luận</th>
+                <th class="py-3 px-3 border-r border-sky-600/60 min-w-[220px]">Ghi chú giải thích</th>
+                <th class="py-3 px-2 text-center w-24">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="previewTableBody" class="divide-y divide-sky-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL LIGHTBOX ẢNH -->
+  <div id="lightboxModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <span id="lightboxTitle" class="text-sm font-bold text-slate-800 truncate">Xem chi tiết ảnh bảng điểm</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnLightboxRotateLeft" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Xoay trái 90°
+          </button>
+          <button id="btnLightboxRotateRight" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Xoay phải 90°
+          </button>
+          <button id="btnCloseLightbox" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div class="p-4 bg-slate-900 flex-1 overflow-auto flex items-center justify-center">
+        <img id="lightboxImage" src="" alt="Chi tiết bảng điểm" class="max-w-full max-h-[76vh] object-contain rounded-lg" />
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL THÊM / GÁN HỌC PHẦN -->
+  <div id="addCourseModal" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-sky-100 flex items-center justify-between bg-sky-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="addCourseModalTitle" class="text-base font-bold text-slate-900">Thêm Học phần Quy đổi Mới</h3>
+            <p class="text-xs text-slate-500">Chọn nhanh từ bảng điểm đã đọc hoặc nhập thông tin học phần quy đổi</p>
+          </div>
+        </div>
+        <button id="btnCloseAddCourseModal" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-sky-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="addCourseForm" class="p-6 overflow-y-auto space-y-5 text-xs sm:text-sm">
+        <div class="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2">
+          <label for="quickSelectTranscriptCourse" class="block text-xs font-bold text-sky-950">
+            Chọn nhanh môn từ Bảng điểm sinh viên đã trích xuất:
+          </label>
+          <select id="quickSelectTranscriptCourse"
+            class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-sky-500 cursor-pointer">
+            <option value="">-- Nhập thủ công hoặc chọn môn từ bảng điểm --</option>
+          </select>
+        </div>
+
+        <div class="space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Học phần Đã học (Chương trình cũ)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-6">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tên học phần đã học</label>
+              <input id="modalOldTenHp" type="text" placeholder="VD: Vật lý 2"
+                class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Điểm</label>
+              <input id="modalDiem" type="text" placeholder="7.5"
+                class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-center text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Số TC</label>
+              <input id="modalOldTc" type="number" step="0.5" min="0" placeholder="2"
+                class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-center text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+            <div id="modalDvhtFieldWrap" class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Số ĐVHT</label>
+              <input id="modalOldDvht" type="number" step="0.5" min="0" placeholder="3"
+                class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-center text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Học phần Đích (Chương trình mới)</div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs font-semibold text-sky-700">
+              <input id="modalIsElective" type="checkbox" class="w-3.5 h-3.5 rounded border-slate-300 text-sky-600" />
+              <span>Học phần tự chọn (Mặc định 2 TC)</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mã học phần</label>
+              <input id="modalMaHp" type="text" placeholder="VD: CBTX007"
+                class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-mono focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="sm:col-span-5">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tên học phần CTĐT mới</label>
+              <input id="modalNewTenHp" type="text" placeholder="VD: Vật lý 2"
+                class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Bắt buộc</label>
+              <input id="modalBatBuoc" type="number" step="1" min="0" placeholder="2"
+                class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-center text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tự chọn</label>
+              <input id="modalTuChon" type="number" step="1" min="0" placeholder="2"
+                class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-center text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-2 border-t border-slate-100">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-4">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kết luận xét duyệt</label>
+              <select id="modalStatus"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:border-sky-500 cursor-pointer">
+                <option value="Tương đương" selected>Tương đương</option>
+                <option value="Cần xem xét">Cần xem xét</option>
+                <option value="Không tìm thấy">Không tìm thấy</option>
+                <option value="Không được miễn">Không được miễn</option>
+              </select>
+            </div>
+            <div class="sm:col-span-8">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú giải thích</label>
+              <input id="modalNote" type="text" value="Bổ sung quy đổi tương đương"
+                class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="modalIsSubRow" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-sky-600" />
+              <span class="text-xs font-medium text-slate-700">Đánh dấu là <strong>dòng ghép bù tín chỉ</strong> (nền xanh lá nhạt)</span>
+            </label>
+
+            <div class="flex items-center gap-2">
+              <label for="modalInsertPosition" class="text-xs font-semibold text-slate-600 shrink-0">Vị trí:</label>
+              <select id="modalInsertPosition"
+                class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500 cursor-pointer">
+                <option value="END">Thêm vào cuối bảng</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 flex items-center justify-end gap-2.5">
+          <button id="btnCancelAddCourse" type="button"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+            Hủy bỏ
+          </button>
+          <button type="submit"
+            class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-sky-700 to-cyan-600 hover:from-sky-800 hover:to-cyan-700 shadow-md transition cursor-pointer">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span id="modalSubmitBtnText">Thêm vào bảng</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL QUY TẮC QUY ĐỔI -->
+  <div id="rulesModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[88vh]">
+      <div class="px-6 py-4 border-b border-sky-100 flex items-center justify-between bg-sky-50/70">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="scale" class="w-5 h-5 text-sky-600"></i>
+          <h3 class="text-base font-bold text-slate-900">Quy chuẩn Đối chiếu &amp; Quy đổi Học vụ</h3>
+        </div>
+        <button id="btnCloseRulesModal" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-sky-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900">
+          <div class="font-bold mb-1">1. Điều kiện Dừng Khẩn Cấp (Bước 3)</div>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>Ảnh chụp bảng điểm bị mờ, lóa sáng, mất chữ không thể đọc chính xác.</li>
+            <li>Bảng điểm sử dụng hệ <strong>Mô-đun (Module)</strong> — hệ thống tự động khóa xuất Excel.</li>
+          </ul>
+        </div>
+        <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-950">
+          <div class="font-bold mb-1">2. Thang Quy đổi Đơn vị học trình (ĐVHT) sang Tín chỉ (TC)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2 text-center font-semibold">
+            <div class="bg-white p-2 rounded-lg border border-sky-200">1–2 ĐVHT = 1 TC</div>
+            <div class="bg-white p-2 rounded-lg border border-sky-200">3 ĐVHT = 2 TC</div>
+            <div class="bg-white p-2 rounded-lg border border-sky-200">4 ĐVHT = 3 TC</div>
+            <div class="bg-white p-2 rounded-lg border border-sky-200">5–6 ĐVHT = 4 TC</div>
+            <div class="bg-white p-2 rounded-lg border border-sky-200">≥ 7 ĐVHT = 5 TC</div>
+          </div>
+        </div>
+        <div>
+          <div class="font-bold text-slate-900 mb-1">3. Ngoại lệ Môn Lý luận Chính trị (LLCT), Học phần Tự chọn &amp; Điểm đạt</div>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>5 TC "Những nguyên lý CB của CN Mác-Lênin"</strong> tương đương cả 3 môn: <em>Triết học Mác-Lênin</em>, <em>KTCT Mác-Lênin</em>, <em>CNXHKH</em> (gộp ô dọc trên Excel).</li>
+            <li><strong>"NLCB phần 1"</strong> tương đương <em>Triết học</em>; <strong>"NLCB phần 2"</strong> tương đương <em>KTCT</em> và <em>CNXHKH</em>; <strong>"Đường lối CM của ĐCSVN"</strong> tương đương <em>Lịch sử ĐCSVN</em>.</li>
+            <li><strong>Học phần tự chọn:</strong> Mỗi môn tính chuẩn <strong>2 TC</strong>, tổng tối đa <strong>18 TC</strong> (ô SUM cột Tự chọn luôn bằng <strong>18</strong>).</li>
+            <li><strong>Điểm dưới 5.0 (&lt; 5.0):</strong> Không đủ điều kiện quy đổi.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL XEM & SỬA DANH SÁCH MÔN ĐÃ TRÍCH XUẤT -->
+  <div id="extractedTranscriptModal" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-sky-100 flex items-center justify-between bg-sky-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+            <i data-lucide="file-scan" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Danh sách Học phần Đã trích xuất từ Bảng điểm</h3>
+            <p class="text-xs text-slate-500">Kiểm tra hoặc bổ sung môn học từ bảng điểm và bấm "Lưu &amp; Chạy đối chiếu lại"</p>
+          </div>
+        </div>
+        <button id="btnCloseExtractedModal" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-sky-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="btnAddExtractedRow" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm môn học từ bảng điểm
+          </button>
+          <span class="text-xs text-slate-500">Hệ đào tạo: <strong id="modalTranscriptSystemLabel" class="text-sky-700">TC</strong></span>
+        </div>
+
+        <div class="overflow-x-auto border border-sky-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-sky-900 text-white">
+                <th class="py-2.5 px-2 text-center w-10">TT</th>
+                <th class="py-2.5 px-2.5 w-24">Mã HP</th>
+                <th class="py-2.5 px-3">Tên học phần đã học</th>
+                <th class="py-2.5 px-2 text-center w-24">ĐVHT / TC gốc</th>
+                <th class="py-2.5 px-2 text-center w-20">TC quy đổi</th>
+                <th class="py-2.5 px-2 text-center w-20">Điểm</th>
+                <th class="py-2.5 px-2 text-center w-12">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="extractedTranscriptTbody" class="divide-y divide-sky-100"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
+        <button id="btnCancelExtractedModal" type="button"
+          class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer">
+          Đóng
+        </button>
+        <button id="btnRematchFromEditedTranscript" type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-sky-700 to-cyan-600 hover:from-sky-800 hover:to-cyan-700 cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Lưu &amp; Chạy đối chiếu lại</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CẤU HÌNH HỆ THỐNG & DỮ LIỆU CHUẨN
+    // =========================================================================
+    const apiKey = "";
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+    const ELECTIVE_COURSE_TC = 2;
+    const MAX_ELECTIVE_SUM_TC = 18;
+
+    const BUILTIN_TARGET_COURSES = [
+      { maHp: "NMTX001", tenHp: "Nhập môn Internet và E-learning", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CTTX008", tenHp: "Triết học Mác - Lênin", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "CTTX009", tenHp: "Kinh tế chính trị Mác - Lênin", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CTTX010", tenHp: "Chủ nghĩa xã hội khoa học", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CTTX011", tenHp: "Lịch sử Đảng Cộng sản Việt Nam", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CTTX012", tenHp: "Tư tưởng Hồ Chí Minh", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CTTX006", tenHp: "Pháp luật đại cương", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CBTX003", tenHp: "Toán cao cấp 1", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "CBTX004", tenHp: "Toán cao cấp 2", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CBTX006", tenHp: "Vật lý 1", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "KTTX069", tenHp: "Hình học họa hình", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "KTTX002", tenHp: "Vẽ kỹ thuật", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX021", tenHp: "Cơ lý thuyết", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "NNTX011", tenHp: "Tiếng Anh B1.1(*)", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "NNTX012", tenHp: "Tiếng Anh B1.2(*)", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "THTX011", tenHp: "Công nghệ thông tin cơ bản (*)", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "CBTX007", tenHp: "Vật lý 2", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX019", tenHp: "Môi trường trong xây dựng", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "CBTX001", tenHp: "Hóa đại cương", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "CBTX005", tenHp: "Xác suất thống kê", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "CBTX002", tenHp: "Kỹ năng bản thân", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "XDTX130", tenHp: "Phương pháp luận nghiên cứu khoa học", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX061", tenHp: "Sức bền vật liệu 1", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX119", tenHp: "Sức bền vật liệu 2", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX019", tenHp: "Cơ học kết cấu 1", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX121", tenHp: "Cơ học kết cấu 2", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX081", tenHp: "Vật liệu xây dựng", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX024", tenHp: "Địa chất công trình", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX018", tenHp: "Cơ học đất", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "XDTX064", tenHp: "Thí nghiệm cơ học đất", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX009", tenHp: "Thủy lực 1", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX078", tenHp: "Trắc địa", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "XDTX077", tenHp: "Thực tập trắc địa", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX105", tenHp: "Máy xây dựng", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX076", tenHp: "Thực tập địa chất công trình", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX037", tenHp: "Điện kỹ thuật", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX038", tenHp: "Địa chất thủy văn", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "KTTX117", tenHp: "Cấu tạo kiến trúc 1", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "XDTX066", tenHp: "Thí nghiệm vật liệu xây dựng", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX044", tenHp: "Cấp thoát nước", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "KETX004", tenHp: "Kinh tế giao thông vận tải", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX008", tenHp: "Thủy lực 2", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "XDTX041", tenHp: "Kết cấu bê tông cốt thép 1", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "HTTX123", tenHp: "Đồ án kết cấu bê tông cốt thép 1", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "XDTX047", tenHp: "Kết cấu thép 1", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX081", tenHp: "Nền móng công trình", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "HTTX082", tenHp: "Đồ án nền móng công trình", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX125", tenHp: "Thiết kế cầu bê tông cốt thép", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "HTTX106", tenHp: "Đồ án thiết kế cầu BTCT", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX117", tenHp: "Mố trụ cầu", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX126", tenHp: "Thi công cầu bê tông cốt thép", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX127", tenHp: "Đồ án thi công cầu BTCT", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX128", tenHp: "Thiết kế cầu thép", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX095", tenHp: "Đồ án thiết kế cầu thép", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX093", tenHp: "Thiết kế hình học đường ô tô", batBuoc: 3, tuChon: null, isElective: false },
+      { maHp: "HTTX129", tenHp: "Thiết kế đường ô tô", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX130", tenHp: "Thiết kế đường đô thị", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX131", tenHp: "Đồ án thiết kế đường ô tô", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX132", tenHp: "Đường trên nền đất yếu", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX133", tenHp: "Thi công đường ô tô", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX086", tenHp: "Tổ chức thi công", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX094", tenHp: "Đồ án thi công đường ô tô", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "NNTX002", tenHp: "Anh văn chuyên ngành", batBuoc: 4, tuChon: null, isElective: false },
+      { maHp: "HTTX098", tenHp: "Dự toán công trình", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX135", tenHp: "Thí nghiệm công trình", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX108", tenHp: "Công trình thực tế", batBuoc: 2, tuChon: null, isElective: false },
+      { maHp: "HTTX087", tenHp: "An toàn lao động", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX134", tenHp: "Khai thác, bảo dưỡng, sửa chữa công trình", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "XDTX059", tenHp: "Quản lý dự án", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX137", tenHp: "Chuyên đề công nghệ mới trong xây dựng Cầu, Đường", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX088", tenHp: "Chuyên đề vật liệu mới Cầu, Đường", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX138", tenHp: "Chuyên đề quy hoạch giao thông đường bộ", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "XDTX057", tenHp: "Phương pháp số trong cơ học", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "XDTX035", tenHp: "Động lực học công trình", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX111", tenHp: "Tổ chức giao thông công cộng", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX076", tenHp: "Tin học chuyên ngành", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX115", tenHp: "Thực hành ứng dụng mô hình thông tin công trình (BIM)", batBuoc: null, tuChon: 2, isElective: true },
+      { maHp: "HTTX113", tenHp: "Thực tập tốt nghiệp", batBuoc: 4, tuChon: null, isElective: false },
+      { maHp: "HTTX110", tenHp: "Đồ án tốt nghiệp", batBuoc: 10, tuChon: null, isElective: false },
+    ];
+
+    const DEMO_TRANSCRIPT_PAYLOAD = {
+      isBlurry: false,
+      blurReason: "",
+      creditSystem: "DVHT",
+      studentInfo: {
+        hoTen: "Phan Nhật Nam",
+        truong: "Trường Đại học Giao thông Vận tải TP.HCM",
+        nganh: "Kinh tế xây dựng",
+        trinhDo: "Đại học",
+        namTN: "2012",
+        htdt: "Đại học tại chức",
+      },
+      courses: [
+        { maHp: "ANH002", tenHp: "Tiếng Anh căn bản 1", creditsRaw: 6, score: "5.0", isPractical: false },
+        { maHp: "TRT002", tenHp: "Pháp luật đại cương", creditsRaw: 2, score: "6.0", isPractical: false },
+        { maHp: "TOA001", tenHp: "Toán cao cấp", creditsRaw: 7.5, score: "6.0", isPractical: false },
+        { maHp: "TRT001", tenHp: "Triết học", creditsRaw: 4, score: "6.0", isPractical: false },
+        { maHp: "ANH001", tenHp: "Tiếng Anh căn bản 2", creditsRaw: 4, score: "6.0", isPractical: false },
+        { maHp: "HHC001", tenHp: "Hoá đại cương", creditsRaw: 3, score: "5.0", isPractical: false },
+        { maHp: "CNT001", tenHp: "Tin học căn bản", creditsRaw: 3, score: "7.0", isPractical: false },
+        { maHp: "VLY001", tenHp: "Vật lý 1", creditsRaw: 4, score: "5.0", isPractical: false },
+        { maHp: "TOA002", tenHp: "Xác suất thống kê", creditsRaw: 3, score: "8.0", isPractical: false },
+        { maHp: "CTT078", tenHp: "Cơ lý thuyết", creditsRaw: 3, score: "5.0", isPractical: false },
+        { maHp: "HVK003", tenHp: "Hình họa - Vẽ kỹ thuật", creditsRaw: 3, score: "5.0", isPractical: false },
+        { maHp: "SBN004", tenHp: "Sức bền vật liệu", creditsRaw: 2, score: "7.0", isPractical: false },
+        { maHp: "ANH014", tenHp: "Tiếng Anh Chuyên Ngành", creditsRaw: 4, score: "6.0", isPractical: false },
+        { maHp: "TRT003", tenHp: "Kinh tế chính trị", creditsRaw: 4, score: "5.0", isPractical: false },
+        { maHp: "HHC005", tenHp: "Môi trường", creditsRaw: 2, score: "8.0", isPractical: false },
+        { maHp: "CDG033", tenHp: "Đường ô tô 1", creditsRaw: 3, score: "5.0", isPractical: false },
+        { maHp: "CTT013", tenHp: "Trắc địa", creditsRaw: 2, score: "5.0", isPractical: false },
+        { maHp: "CTT014", tenHp: "Vật liệu xây dựng", creditsRaw: 2, score: "5.0", isPractical: false },
+        { maHp: "CTT065", tenHp: "Địa chất - Cơ đất - Nền móng", creditsRaw: 3, score: "6.0", isPractical: false },
+        { maHp: "CTT088", tenHp: "Cơ xây dựng", creditsRaw: 3, score: "7.0", isPractical: false },
+        { maHp: "TRT004", tenHp: "Chủ nghĩa xã hội", creditsRaw: 3, score: "6.0", isPractical: false },
+        { maHp: "CDG032", tenHp: "Đường ô tô 2", creditsRaw: 3, score: "5.0", isPractical: false },
+        { maHp: "CTT027", tenHp: "Công trình nhân tạo", creditsRaw: 7, score: "6.0", isPractical: false },
+        { maHp: "KTV049", tenHp: "Kinh tế xây dựng", creditsRaw: 5, score: "5.0", isPractical: false },
+        { maHp: "MXD002", tenHp: "Máy xây dựng", creditsRaw: 2, score: "5.0", isPractical: false },
+        { maHp: "CDG013", tenHp: "ĐA đường ô tô", creditsRaw: 2, score: "6.0", isPractical: false },
+        { maHp: "TOA013", tenHp: "Toán ứng dụng", creditsRaw: 2, score: "7.0", isPractical: false },
+        { maHp: "KTV050", tenHp: "Định mức & định giá sản phẩm", creditsRaw: 4, score: "5.0", isPractical: false },
+        { maHp: "TRT007", tenHp: "Lịch sử Đảng", creditsRaw: 3, score: "7.0", isPractical: false },
+        { maHp: "KTV045", tenHp: "Phân tích quản lý dự án", creditsRaw: 3, score: "6.0", isPractical: false },
+        { maHp: "KTV061", tenHp: "Điều tra quy hoạch", creditsRaw: 3, score: "5.0", isPractical: false },
+        { maHp: "KTV065", tenHp: "Tổ chức điều hành sản xuất", creditsRaw: 4, score: "5.0", isPractical: false },
+        { maHp: "THT001", tenHp: "Thực tập tốt nghiệp", creditsRaw: 5, score: "7.0", isPractical: true },
+        { maHp: "TNO002", tenHp: "Thi tốt nghiệp", creditsRaw: 10, score: "5.8", isPractical: false },
+      ],
+    };
+
+    let uidCounter = 1;
+    function nextUid() {
+      return `r_${Date.now()}_${uidCounter++}`;
+    }
+
+    const state = {
+      images: [],
+      lightboxIndex: -1,
+      sheetJsWorkbook: null,
+      excelArrayBuffer: null,
+      excelFileName: "",
+      excelMeta: null,
+      isDemoMode: false,
+      isDvhtSystem: false,
+      studentInfo: { hoTen: "", truong: "", nganh: "", trinhDo: "", namTN: "", htdt: "" },
+      transcriptCourses: [],
+      matchedRows: [],
+      selectedRowUids: new Set(),
+      undoStack: [],
+      dragSourceUid: null,
+    };
+
+    // =========================================================================
+    // 2. HÀM TIỆN ÍCH & NGHIỆP VỤ CHUẨN HÓA
+    // =========================================================================
+    function refreshIcons() {
+      if (typeof lucide !== "undefined" && lucide.createIcons) {
+        lucide.createIcons();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeVietnamese(str) {
+      return String(str ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function colToLetter(col1Based) {
+      let n = Number(col1Based) || 1;
+      let s = "";
+      while (n > 0) {
+        const mod = (n - 1) % 26;
+        s = String.fromCharCode(65 + mod) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    // 1-2 ĐVHT = 1 TC; 3 ĐVHT = 2 TC; 4 ĐVHT = 3 TC; 5-6 ĐVHT = 4 TC; >= 7 ĐVHT = 5 TC
+    function convertDvhtToTc(dvht) {
+      const val = Number(dvht) || 0;
+      if (val <= 0) return 0;
+      if (val <= 2) return 1;
+      if (val <= 3) return 2;
+      if (val <= 4) return 3;
+      if (val <= 6) return 4;
+      return 5;
+    }
+
+    // Điểm dưới 5.0 không quy đổi
+    function isPassingScore(scoreVal) {
+      const raw = String(scoreVal ?? "").trim().toUpperCase();
+      if (!raw) return true;
+      if (raw === "F" || raw === "K" || raw === "KHONG DAT") return false;
+      if (["A+", "A", "B+", "B", "C+", "C", "D+", "D", "DAT"].includes(raw)) return true;
+      const num = parseFloat(raw.replace(",", "."));
+      if (!isNaN(num)) {
+        return num >= 5.0;
+      }
+      return true;
+    }
+
+    function isGraduationCourse(name) {
+      const n = normalizeVietnamese(name);
+      return (
+        n.includes("thuc tap tot nghiep") ||
+        n.includes("do an tot nghiep") ||
+        n.includes("luan van") ||
+        n.includes("thi tot nghiep") ||
+        n.includes("thi tn")
+      );
+    }
+
+    function isPracticalCourseName(name) {
+      const n = normalizeVietnamese(name);
+      return (
+        n.startsWith("th ") ||
+        n.startsWith("tn ") ||
+        n.startsWith("thuc hanh") ||
+        n.startsWith("thi nghiem") ||
+        n.startsWith("thuc tap") ||
+        n.includes(" thuc hanh") ||
+        n.includes(" thi nghiem") ||
+        n.includes(" thuc tap")
+      );
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+      const map = {
+        success: { cls: "bg-emerald-50 border-emerald-300 text-emerald-950", icon: "check-circle-2", ic: "text-emerald-600" },
+        error: { cls: "bg-rose-50 border-rose-300 text-rose-950", icon: "alert-octagon", ic: "text-rose-600" },
+        warning: { cls: "bg-amber-50 border-amber-300 text-amber-950", icon: "alert-triangle", ic: "text-amber-600" },
+        info: { cls: "bg-sky-50 border-sky-300 text-sky-950", icon: "info", ic: "text-sky-600" },
+      };
+      const st = map[type] || map.info;
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto rounded-xl border ${st.cls} p-3.5 shadow-lg flex items-start gap-2.5 text-xs sm:text-sm transition-all duration-300`;
+      el.innerHTML = `<i data-lucide="${st.icon}" class="w-4 h-4 ${st.ic} shrink-0 mt-0.5"></i><div class="flex-1 leading-snug font-medium">${escapeHtml(message)}</div>`;
+      container.appendChild(el);
+      refreshIcons();
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 4500);
+    }
+
+    function setStepStatus(stepNum, status, text = null) {
+      const card = document.getElementById(`stepCard${stepNum}`);
+      const icon = document.getElementById(`stepIcon${stepNum}`);
+      const desc = document.getElementById(`stepDesc${stepNum}`);
+      if (!card || !icon) return;
+      if (text && desc) desc.textContent = text;
+
+      card.className = "rounded-xl border p-3.5 transition";
+      icon.className = "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold";
+
+      if (status === "running") {
+        card.classList.add("border-sky-400", "bg-sky-100/70");
+        icon.classList.add("bg-sky-600", "text-white", "animate-pulse");
+        icon.textContent = "…";
+      } else if (status === "done") {
+        card.classList.add("border-emerald-300", "bg-emerald-50/70");
+        icon.classList.add("bg-emerald-600", "text-white");
+        icon.textContent = "✓";
+      } else if (status === "error") {
+        card.classList.add("border-rose-400", "bg-rose-50");
+        icon.classList.add("bg-rose-600", "text-white");
+        icon.textContent = "!";
+      } else {
+        card.classList.add("border-sky-100", "bg-sky-50/40");
+        icon.classList.add("bg-sky-100", "text-sky-700");
+        icon.textContent = String(stepNum);
+      }
+    }
+
+    function resetAllSteps() {
+      setStepStatus(1, "idle", "Họ tên, Trường, Ngành, Trình độ, Năm TN, HTĐT");
+      setStepStatus(2, "idle", "Tên môn, ĐVHT/TC, điểm cao nhất & loại hệ");
+      setStepStatus(3, "idle", "Kiểm tra ảnh mờ/lóa sáng & hệ Mô-đun");
+      setStepStatus(4, "idle", "Chèn cột Số ĐVHT & tính tín chỉ chuẩn");
+      setStepStatus(5, "idle", "LLCT, ghép bù TC, định dạng & SUM");
+    }
+
+    function showStopAlert(title, reason) {
+      document.getElementById("stopConditionTitle").textContent = title;
+      document.getElementById("stopConditionReason").textContent = reason;
+      document.getElementById("stopConditionAlert").classList.remove("hidden");
+      document.getElementById("resultsSection").classList.add("hidden");
+      refreshIcons();
+    }
+
+    function hideStopAlert() {
+      document.getElementById("stopConditionAlert").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 3. QUẢN LÝ ẢNH CHỤP BẢNG ĐIỂM
+    // =========================================================================
+    function handleImageFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+      if (!files.length) return;
+      state.isDemoMode = false;
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          state.images.push({ name: file.name, dataUrl: e.target.result, rotation: 0 });
+          renderImageGrid();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderImageGrid() {
+      const grid = document.getElementById("imagePreviewGrid");
+      const badge = document.getElementById("imageCountBadge");
+      const clearBtn = document.getElementById("btnClearImages");
+      badge.textContent = `${state.images.length} ảnh`;
+
+      if (!state.images.length) {
+        grid.classList.add("hidden");
+        clearBtn.classList.add("hidden");
+        grid.innerHTML = "";
+        return;
+      }
+
+      grid.classList.remove("hidden");
+      clearBtn.classList.remove("hidden");
+      grid.innerHTML = state.images
+        .map(
+          (img, idx) => `
+          <div class="rounded-xl border border-sky-200 bg-sky-50/40 overflow-hidden shadow-2xs">
+            <div onclick="openImageLightbox(${idx})" class="h-28 w-full flex items-center justify-center bg-slate-900/5 overflow-hidden cursor-zoom-in">
+              <img src="${img.dataUrl}" alt="${escapeHtml(img.name)}"
+                style="transform: rotate(${img.rotation}deg);"
+                class="max-h-full max-w-full object-contain transition-transform duration-200" />
+            </div>
+            <div class="px-2 py-1.5 bg-white border-t border-sky-100 flex items-center justify-between gap-1">
+              <span class="text-[11px] font-medium text-slate-700 truncate">Trang ${idx + 1}</span>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" onclick="rotateThumbnailImage(${idx}, -90)" class="p-1 rounded hover:bg-sky-100 text-sky-700 cursor-pointer" title="Xoay trái 90°">
+                  <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                </button>
+                <button type="button" onclick="rotateThumbnailImage(${idx}, 90)" class="p-1 rounded hover:bg-sky-100 text-sky-700 cursor-pointer" title="Xoay phải 90°">
+                  <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                </button>
+                <button type="button" onclick="removeImageAt(${idx})" class="p-1 rounded hover:bg-rose-100 text-rose-600 cursor-pointer" title="Xóa ảnh">
+                  <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+      refreshIcons();
+    }
+
+    window.rotateThumbnailImage = function (idx, delta) {
+      const img = state.images[idx];
+      if (!img) return;
+      img.rotation = (img.rotation + delta + 360) % 360;
+      renderImageGrid();
+      if (state.lightboxIndex === idx) {
+        document.getElementById("lightboxImage").style.transform = `rotate(${img.rotation}deg)`;
+      }
+    };
+
+    window.removeImageAt = function (idx) {
+      state.images.splice(idx, 1);
+      renderImageGrid();
+    };
+
+    window.openImageLightbox = function (idx) {
+      const img = state.images[idx];
+      if (!img) return;
+      state.lightboxIndex = idx;
+      document.getElementById("lightboxTitle").textContent = `Trang ${idx + 1}: ${img.name}`;
+      const lbImg = document.getElementById("lightboxImage");
+      lbImg.src = img.dataUrl;
+      lbImg.style.transform = `rotate(${img.rotation}deg)`;
+      const modal = document.getElementById("lightboxModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    function getRotatedImageBase64(imageObj) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const rad = ((imageObj.rotation || 0) * Math.PI) / 180;
+          const isSwap = Math.abs(imageObj.rotation || 0) % 180 === 90;
+          const w = isSwap ? img.height : img.width;
+          const h = isSwap ? img.width : img.height;
+          const scale = Math.min(1, 2000 / Math.max(w, h));
+          const cw = Math.round(w * scale);
+          const ch = Math.round(h * scale);
+
+          const canvas = document.createElement("canvas");
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.translate(cw / 2, ch / 2);
+          ctx.rotate(rad);
+          ctx.drawImage(img, (-img.width * scale) / 2, (-img.height * scale) / 2, img.width * scale, img.height * scale);
+          resolve(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]);
+        };
+        img.onerror = () => reject(new Error(`Không thể đọc ảnh "${imageObj.name}"`));
+        img.src = imageObj.dataUrl;
+      });
+    }
+
+    // =========================================================================
+    // 4. PHÂN TÍCH FILE EXCEL CHƯƠNG TRÌNH ĐÀO TẠO ĐỐI SÁNH
+    // =========================================================================
+    async function buildStandardTemplateWorkbook() {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("THPT");
+
+      ["Họ Và Tên:", "Trường: ", "Ngành: ", "Trình Độ:", "Năm TN: ", "HTĐT: "].forEach((lbl, idx) => {
+        const c = ws.getCell(idx + 1, 1);
+        c.value = lbl;
+        c.font = { name: "Times New Roman", size: 12, bold: true };
+        c.alignment = { horizontal: "left", vertical: "center" };
+      });
+
+      ws.mergeCells("A7:J7");
+      const noteCell = ws.getCell("A7");
+      noteCell.value =
+        "Lưu ý: File Excel này chỉ mang tính chất tham khảo, không phải là kết quả cuối cùng. Kết quả chính thức sẽ căn cứ theo quyết định phê duyệt của Hội đồng xét miễn giảm.";
+      noteCell.font = { name: "Times New Roman", size: 15, bold: true, color: { argb: "FFFF0000" } };
+      noteCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
+      noteCell.alignment = { horizontal: "center", vertical: "center", wrapText: true };
+      ws.getRow(7).height = 38;
+
+      ws.mergeCells("A8:A9");
+      ws.mergeCells("B8:D8");
+      ws.mergeCells("E8:H8");
+      ws.mergeCells("I8:I9");
+      ws.mergeCells("J8:J9");
+
+      ws.getCell("A8").value = "TT";
+      ws.getCell("B8").value = "Chương trình đào tạo sinh viên đã học";
+      ws.getCell("E8").value = "Chương trình đào tạo ngành Kỹ thuật Xây dựng Công trình Giao thông của Trường ĐHXDMT";
+      ws.getCell("I8").value = "Kết luận (Tương đương / Cần xem xét / Không tìm thấy)";
+      ws.getCell("J8").value = "Ghi chú giải thích";
+
+      ws.getCell("B9").value = "Tên học phần";
+      ws.getCell("C9").value = "Điểm";
+      ws.getCell("D9").value = "Số tín chỉ";
+      ws.getCell("E9").value = "Mã học phần";
+      ws.getCell("F9").value = "Tên học phần";
+      ws.getCell("G9").value = "Bắt buộc";
+      ws.getCell("H9").value = "Tự chọn";
+
+      const thinBorder = {
+        top: { style: "thin" },
+        left: { style: "thin" },
+        bottom: { style: "thin" },
+        right: { style: "thin" },
+      };
+
+      for (let r = 8; r <= 9; r++) {
+        ws.getRow(r).height = 32;
+        for (let c = 1; c <= 10; c++) {
+          const cell = ws.getCell(r, c);
+          cell.font = { name: "Times New Roman", size: 12, bold: true };
+          cell.alignment = { horizontal: "center", vertical: "center", wrapText: true };
+          cell.border = thinBorder;
+        }
+      }
+
+      BUILTIN_TARGET_COURSES.forEach((course, idx) => {
+        const r = 10 + idx;
+        const row = ws.getRow(r);
+        row.height = 22;
+        row.getCell(1).value = idx + 1;
+        row.getCell(5).value = course.maHp;
+        row.getCell(6).value = course.tenHp;
+        row.getCell(7).value = course.batBuoc;
+        row.getCell(8).value = course.tuChon;
+
+        for (let c = 1; c <= 10; c++) {
+          const cell = row.getCell(c);
+          cell.font = { name: "Times New Roman", size: 12 };
+          cell.alignment = { horizontal: c === 6 ? "left" : "center", vertical: "center", wrapText: true };
+          cell.border = thinBorder;
+        }
+      });
+
+      const endRow = 10 + BUILTIN_TARGET_COURSES.length - 1;
+      const sumRow = endRow + 1;
+      const totRow = endRow + 2;
+
+      ws.mergeCells(`E${sumRow}:F${sumRow}`);
+      ws.getCell(`D${sumRow}`).value = { formula: `SUM(D10:D${endRow})` };
+      ws.getCell(`G${sumRow}`).value = { formula: `SUM(G10:G${endRow})` };
+      ws.getCell(`H${sumRow}`).value = MAX_ELECTIVE_SUM_TC;
+
+      ws.mergeCells(`A${totRow}:B${totRow}`);
+      ws.mergeCells(`G${totRow}:H${totRow}`);
+      ws.getCell(`A${totRow}`).value = "Tổng số";
+      ws.getCell(`D${totRow}`).value = { formula: `D${sumRow}/G${totRow}` };
+      ws.getCell(`G${totRow}`).value = { formula: `G${sumRow}+H${sumRow}` };
+
+      for (let r = sumRow; r <= totRow; r++) {
+        ws.getRow(r).height = 24;
+        for (let c = 1; c <= 10; c++) {
+          const cell = ws.getCell(r, c);
+          cell.font = { name: "Times New Roman", size: 12, bold: true };
+          cell.alignment = { horizontal: "center", vertical: "center" };
+          cell.border = thinBorder;
+        }
+      }
+
+      [8, 36, 10, 13, 15, 42, 12, 12, 25, 50].forEach((w, idx) => {
+        ws.getColumn(idx + 1).width = w;
+      });
+
+      return wb;
+    }
+
+    function parseExcelWorkbookStructure(sheetJsWb, fileName, preferredSheetName = null) {
+      const sheetNames = sheetJsWb.SheetNames || [];
+      if (!sheetNames.length) throw new Error("File Excel không chứa trang tính (Sheet) nào.");
+
+      function inspectSheet(sName) {
+        const ws = sheetJsWb.Sheets[sName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+        const merges = ws["!merges"] || [];
+
+        let headerRow = -1;
+        let colMap = {};
+
+        for (let r = 0; r < Math.min(rows.length, 35); r++) {
+          const rowVals = (rows[r] || []).map((v) => normalizeVietnamese(v));
+          const hasCourseName = rowVals.some(
+            (v) => v.includes("ten hoc phan") || v.includes("ten mon hoc") || v.includes("ten mon") || v === "hoc phan"
+          );
+          const hasCodeOrCredits = rowVals.some(
+            (v) =>
+              v.includes("ma hoc phan") ||
+              v.includes("ma hp") ||
+              v.includes("ma mon") ||
+              v.includes("so tin chi") ||
+              v.includes("tin chi") ||
+              v.includes("so tc") ||
+              v.includes("bat buoc") ||
+              v.includes("tu chon")
+          );
+
+          if (hasCourseName && hasCodeOrCredits) {
+            headerRow = r + 1;
+            const parentVals = r > 0 ? (rows[r - 1] || []).map((v) => normalizeVietnamese(v)) : [];
+            const nameCols = [];
+
+            rowVals.forEach((v, cIdx) => {
+              const col1 = cIdx + 1;
+              const pVal = parentVals[cIdx] || "";
+              if (v === "tt" || v === "stt" || pVal === "tt" || pVal === "stt") colMap.tt = col1;
+              else if (v.includes("ten hoc phan") || v.includes("ten mon hoc") || v === "ten mon") nameCols.push(col1);
+              else if (v === "diem" || v.includes("diem so")) colMap.oldScore = col1;
+              else if (v.includes("so tin chi") || v === "tin chi" || v === "tc" || v === "so tc") colMap.oldTc = col1;
+              else if (v.includes("ma hoc phan") || v === "ma hp" || v === "ma mon") colMap.newCode = col1;
+              else if (v.includes("bat buoc") || v === "bb") colMap.newBb = col1;
+              else if (v.includes("tu chon") || v === "tc tu chon") colMap.newTc = col1;
+              else if (v.includes("ket luan") || pVal.includes("ket luan")) colMap.conclusion = col1;
+              else if (v.includes("ghi chu") || pVal.includes("ghi chu")) colMap.note = col1;
+            });
+
+            if (nameCols.length >= 2) {
+              colMap.oldName = nameCols[0];
+              colMap.newName = nameCols[nameCols.length - 1];
+            } else if (nameCols.length === 1) {
+              colMap.newName = nameCols[0];
+              colMap.oldName = Math.max(2, nameCols[0] - 3);
+            }
+            break;
+          }
+        }
+
+        if (headerRow === -1 || !colMap.newName) return null;
+
+        if (!colMap.tt) colMap.tt = 1;
+        if (!colMap.oldName) colMap.oldName = 2;
+        if (!colMap.oldScore) colMap.oldScore = colMap.oldName + 1;
+        if (!colMap.oldTc) colMap.oldTc = colMap.oldName + 2;
+        if (!colMap.newCode) colMap.newCode = colMap.newName - 1;
+        if (!colMap.newBb) colMap.newBb = colMap.newName + 1;
+        if (!colMap.newTc) colMap.newTc = colMap.newName + 2;
+        if (!colMap.conclusion) colMap.conclusion = colMap.newTc + 1;
+        if (!colMap.note) colMap.note = colMap.conclusion + 1;
+
+        const electiveMerges = merges.filter((m) => m.s.c + 1 === colMap.newTc && m.s.r + 1 > headerRow);
+        const isRowInElectiveMerge = (r1) => electiveMerges.some((m) => r1 >= m.s.r + 1 && r1 <= m.e.r + 1);
+
+        const targetCourses = [];
+        let firstDataRow = -1;
+
+        for (let r = headerRow; r < rows.length; r++) {
+          const r1 = r + 1;
+          const rowArr = rows[r] || [];
+          const firstNorm = normalizeVietnamese(rowArr[0]);
+          if (firstNorm.startsWith("tong") || firstNorm.startsWith("cong")) break;
+
+          const newNameVal = String(rowArr[colMap.newName - 1] ?? "").trim();
+          const newCodeVal = String(rowArr[colMap.newCode - 1] ?? "").trim();
+          const bbRaw = rowArr[colMap.newBb - 1];
+          const tcRaw = rowArr[colMap.newTc - 1];
+
+          if (!newNameVal && !newCodeVal) {
+            if (targetCourses.length > 0) break;
+            continue;
+          }
+
+          if (firstDataRow === -1) firstDataRow = r1;
+          const bbNum = bbRaw !== "" && !isNaN(Number(bbRaw)) ? Number(bbRaw) : null;
+          const tcNum = tcRaw !== "" && !isNaN(Number(tcRaw)) ? Number(tcRaw) : null;
+          const isElective = isRowInElectiveMerge(r1) || (tcNum !== null && bbNum === null);
+
+          targetCourses.push({
+            excelRow: r1,
+            maHp: newCodeVal,
+            tenHp: newNameVal,
+            batBuoc: isElective ? null : bbNum,
+            tuChon: isElective ? ELECTIVE_COURSE_TC : tcNum,
+            isElective,
+          });
+        }
+
+        return targetCourses.length ? { sheetName: sName, headerRow, firstDataRow, colMap, targetCourses } : null;
+      }
+
+      if (preferredSheetName && sheetNames.includes(preferredSheetName)) {
+        const res = inspectSheet(preferredSheetName);
+        if (res) return res;
+        throw new Error(`Sheet "${preferredSheetName}" không tìm thấy bảng danh mục học phần.`);
+      }
+
+      for (const sName of sheetNames) {
+        const res = inspectSheet(sName);
+        if (res) return res;
+      }
+
+      throw new Error(`Không tìm thấy cột "Tên học phần" / "Mã học phần" trong file "${fileName}".`);
+    }
+
+    async function handleExcelFileUpload(file) {
+      if (!file) return;
+      const errBox = document.getElementById("excelErrorBox");
+      const errText = document.getElementById("excelErrorText");
+      errBox.classList.add("hidden");
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const sheetJsWb = XLSX.read(new Uint8Array(arrayBuffer), { type: "array" });
+        const meta = parseExcelWorkbookStructure(sheetJsWb, file.name);
+
+        state.sheetJsWorkbook = sheetJsWb;
+        state.excelArrayBuffer = arrayBuffer;
+        state.excelFileName = file.name;
+        state.excelMeta = meta;
+
+        updateExcelUiBox();
+        showToast(`Đã nạp thành công "${file.name}" (${meta.targetCourses.length} học phần).`, "success");
+      } catch (err) {
+        errText.textContent = err.message || "Không thể đọc file Excel này.";
+        errBox.classList.remove("hidden");
+        showToast(`Lỗi đọc file Excel: ${err.message}`, "error");
+      }
+    }
+
+    function updateExcelUiBox() {
+      const box = document.getElementById("excelStructureBox");
+      const badge = document.getElementById("excelStatusBadge");
+
+      if (!state.excelMeta) {
+        box.classList.add("hidden");
+        badge.textContent = "Chưa chọn file";
+        badge.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200";
+        return;
+      }
+
+      box.classList.remove("hidden");
+      badge.textContent = "Đã sẵn sàng";
+      badge.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+      document.getElementById("excelFileName").textContent = state.excelFileName;
+      document.getElementById("excelCourseCount").textContent = `${state.excelMeta.targetCourses.length} môn`;
+      document.getElementById("excelHeaderRow").textContent = `Dòng ${state.excelMeta.headerRow}`;
+
+      const sheetSelect = document.getElementById("excelSheetSelect");
+      if (state.sheetJsWorkbook) {
+        sheetSelect.innerHTML = state.sheetJsWorkbook.SheetNames.map(
+          (s) => `<option value="${escapeHtml(s)}" ${s === state.excelMeta.sheetName ? "selected" : ""}>${escapeHtml(s)}</option>`
+        ).join("");
+      }
+
+      const cm = state.excelMeta.colMap;
+      const items = [
+        { label: "TT", col: colToLetter(cm.tt) },
+        { label: "HP đã học", col: colToLetter(cm.oldName) },
+        { label: "Điểm", col: colToLetter(cm.oldScore) },
+        { label: "Số TC", col: colToLetter(cm.oldTc) },
+        { label: "Mã HP đích", col: colToLetter(cm.newCode) },
+        { label: "Tên HP đích", col: colToLetter(cm.newName) },
+        { label: "Bắt buộc", col: colToLetter(cm.newBb) },
+        { label: "Tự chọn", col: colToLetter(cm.newTc) },
+        { label: "Kết luận", col: colToLetter(cm.conclusion) },
+        { label: "Ghi chú", col: colToLetter(cm.note) },
+      ];
+      document.getElementById("columnMappingChips").innerHTML = items
+        .map(
+          (it) =>
+            `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-sky-200 text-slate-700"><strong class="text-sky-700">${it.col}:</strong> ${it.label}</span>`
+        )
+        .join("");
+    }
+
+    // =========================================================================
+    // 5. GỌI GEMINI API VỚI EXPONENTIAL BACKOFF (TRÍCH XUẤT & ĐỐI CHIẾU)
+    // =========================================================================
+    async function fetchGeminiWithBackoff(payload) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+      const delays = [1000, 2000, 4000, 8000];
+
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (response.ok) {
+            return await response.json();
+          }
+          if (attempt === delays.length || (response.status !== 429 && response.status < 500)) {
+            const errBody = await response.text();
+            throw new Error(`HTTP ${response.status}: ${errBody}`);
+          }
+        } catch (err) {
+          if (attempt === delays.length) throw err;
+        }
+        await new Promise((res) => setTimeout(res, delays[attempt]));
+      }
+    }
+
+    async function extractTranscriptFromImages(images) {
+      const imageParts = [];
+      for (const img of images) {
+        const b64 = await getRotatedImageBase64(img);
+        imageParts.push({
+          inlineData: {
+            mimeType: "image/jpeg",
+            data: b64,
+          },
+        });
+      }
+
+      const prompt = `Bạn là chuyên gia trích xuất dữ liệu bảng điểm Đại học Việt Nam. Hãy đọc tất cả ảnh bảng điểm đính kèm và trả về JSON chính xác theo schema.
+Quy tắc bắt buộc:
+1. Nếu ảnh bị mờ, lóa sáng, mất chữ không thể đọc chính xác thì đặt isBlurry = true và mô tả lý do vào blurReason.
+2. Nếu bảng điểm dùng hệ Mô-đun (Module) thì đặt creditSystem = "MODULE". Nếu dùng Đơn vị học trình (ĐVHT hoặc HT) thì đặt creditSystem = "DVHT". Nếu dùng Tín chỉ thì đặt creditSystem = "TC".
+3. Trích xuất thông tin chung: Họ và Tên (hoTen), Trường (truong), Ngành/Chuyên ngành (nganh), Trình độ (trinhDo), Năm tốt nghiệp (namTN), Hình thức đào tạo (htdt). Nếu thiếu trên ảnh thì để chuỗi rỗng "", tuyệt đối không tự bịa.
+4. Trích xuất toàn bộ môn học (maHp, tenHp, creditsRaw, score, isPractical). Nếu có nhiều lần thi (Thi, L2, L3), lấy điểm cao nhất.`;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: prompt }, ...imageParts],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              isBlurry: { type: "BOOLEAN" },
+              blurReason: { type: "STRING" },
+              creditSystem: { type: "STRING", enum: ["TC", "DVHT", "MODULE"] },
+              studentInfo: {
+                type: "OBJECT",
+                properties: {
+                  hoTen: { type: "STRING" },
+                  truong: { type: "STRING" },
+                  nganh: { type: "STRING" },
+                  trinhDo: { type: "STRING" },
+                  namTN: { type: "STRING" },
+                  htdt: { type: "STRING" },
+                },
+                required: ["hoTen", "truong", "nganh", "trinhDo", "namTN", "htdt"],
+              },
+              courses: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    maHp: { type: "STRING" },
+                    tenHp: { type: "STRING" },
+                    creditsRaw: { type: "NUMBER" },
+                    score: { type: "STRING" },
+                    isPractical: { type: "BOOLEAN" },
+                  },
+                  required: ["maHp", "tenHp", "creditsRaw", "score", "isPractical"],
+                },
+              },
+            },
+            required: ["isBlurry", "blurReason", "creditSystem", "studentInfo", "courses"],
+          },
+        },
+      };
+
+      const result = await fetchGeminiWithBackoff(payload);
+      const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error("Không nhận được dữ liệu trích xuất từ ảnh bảng điểm.");
+      return JSON.parse(rawText);
+    }
+
+    async function matchCoursesWithGemini(studentCourses, targetCourses, isDvhtSystem) {
+      const systemInstruction = `Bạn là Chuyên gia đối chiếu chương trình đào tạo Đại học. Hãy đối chiếu danh sách học phần đích (targetCourses) với danh sách học phần sinh viên đã học (studentCourses) đã quy đổi tín chỉ (tcConverted).
+Quy tắc bắt buộc:
+1. Chỉ xét các môn sinh viên đã học có điểm >= 5.0 (điểm dưới 5.0 không được quy đổi).
+2. Khối kiến thức tốt nghiệp (Thực tập tốt nghiệp, Đồ án tốt nghiệp, Luận văn, Thi TN) không được miễn -> status = "Không được miễn".
+3. Quy tắc sử dụng 1 lần (trừ ngoại lệ LLCT): mỗi môn sinh viên đã học chỉ được xét 1 lần duy nhất.
+4. Ngoại lệ Lý luận chính trị (LLCT):
+   - 5 TC "Những nguyên lý CB của chủ nghĩa Mác-Lênin" tương đương cả 3 môn: Triết học Mác-Lênin, KTCT Mác-Lênin, CNXHKH.
+   - "NLCB phần 1" tương đương Triết học; "NLCB phần 2" (hoặc Phần 2 + Phần 3) tương đương KTCT và CNXHKH.
+   - "Đường lối CM của ĐCSVN" tương đương Lịch sử ĐCSVN.
+   - Đặt isLlctSpecial = true cho các dòng này và ghi chú "Quy đổi tương đương môn LLCT".
+5. Tất cả học phần tự chọn (isElective = true) đều tính chuẩn 2 TC.
+6. Phân biệt rõ Lý thuyết (LT) và Thực hành/Thí nghiệm (TH). Nếu môn LT thiếu TC, tìm ghép môn TH cùng bản chất (secondaryCourseIdx) và áp dụng chiến thuật nhìn xa (Look-ahead) nếu gặp TH trước LT.
+7. Nếu không tìm thấy môn phù hợp, ghi chú: "Không tìm thấy môn tương đương có nội dung phù hợp".`;
+
+      const userQuery = JSON.stringify({
+        isDvhtSystem,
+        studentCourses: studentCourses.map((c, idx) => ({
+          idx,
+          maHp: c.maHp,
+          tenHp: c.tenHp,
+          tcConverted: c.tcConverted,
+          dvhtRaw: c.dvhtRaw,
+          score: c.score,
+          isPractical: c.isPractical,
+        })),
+        targetCourses: targetCourses.map((t, idx) => ({
+          idx,
+          maHp: t.maHp,
+          tenHp: t.tenHp,
+          reqCredits: t.isElective ? ELECTIVE_COURSE_TC : (t.batBuoc || t.tuChon || 2),
+          isElective: t.isElective,
+        })),
+      });
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: "user", parts: [{ text: userQuery }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              decisions: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    targetIdx: { type: "INTEGER" },
+                    primaryCourseIdx: { type: "INTEGER" },
+                    secondaryCourseIdx: { type: "INTEGER" },
+                    isLlctSpecial: { type: "BOOLEAN" },
+                    status: {
+                      type: "STRING",
+                      enum: ["Tương đương", "Cần xem xét", "Không tìm thấy", "Không được miễn"],
+                    },
+                    note: { type: "STRING" },
+                  },
+                  required: ["targetIdx", "primaryCourseIdx", "secondaryCourseIdx", "isLlctSpecial", "status", "note"],
+                },
+              },
+            },
+            required: ["decisions"],
+          },
+        },
+      };
+
+      const result = await fetchGeminiWithBackoff(payload);
+      const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error("Không nhận được kết quả đối chiếu từ AI.");
+      return JSON.parse(rawText);
+    }
+
+    function buildRuleBasedFallbackDecisions(studentCourses, targetCourses) {
+      const usedIndices = new Set();
+      const decisions = [];
+
+      const aliases = [
+        ["triet hoc mac lenin", ["triet hoc", "nhung nguyen ly cb", "nlcb phan 1"]],
+        ["kinh te chinh tri mac lenin", ["kinh te chinh tri", "nhung nguyen ly cb", "nlcb phan 2"]],
+        ["chu nghia xa hoi khoa hoc", ["chu nghia xa hoi", "nhung nguyen ly cb", "nlcb phan 2"]],
+        ["lich su dang cong san viet nam", ["lich su dang", "duong loi cm"]],
+        ["toan cao cap 1", ["toan cao cap"]],
+        ["hinh hoc hoa hinh", ["hinh hoa ve ky thuat", "hinh hoc hoa hinh"]],
+        ["tieng anh b1 1", ["tieng anh can ban 1", "tieng anh 1"]],
+        ["tieng anh b1 2", ["tieng anh can ban 2", "tieng anh 2"]],
+        ["cong nghe thong tin co ban", ["tin hoc can ban", "tin hoc dai cuong"]],
+        ["co hoc ket cau 1", ["co xay dung", "co hoc ket cau"]],
+        ["dia chat cong trinh", ["dia chat co dat nen mong", "dia chat cong trinh"]],
+        ["thiet ke cau be tong cot thep", ["cong trinh nhan tao", "thiet ke cau"]],
+        ["thiet ke hinh hoc duong o to", ["duong o to 1", "thiet ke hinh hoc duong"]],
+        ["thiet ke duong o to", ["duong o to 2", "thiet ke duong o to"]],
+        ["do an thiet ke duong o to", ["da duong o to", "do an duong o to"]],
+        ["to chuc thi cong", ["to chuc dieu hanh san xuat", "to chuc thi cong"]],
+        ["du toan cong trinh", ["dinh muc dinh gia san pham", "du toan"]],
+        ["quan ly du an", ["phan tich quan ly du an", "quan ly du an"]],
+        ["chuyen de quy hoach giao thong duong bo", ["dieu tra quy hoach", "quy hoach giao thong"]],
+        ["moi truong trong xay dung", ["moi truong"]],
+      ];
+
+      function similarity(targetName, srcName) {
+        const t = normalizeVietnamese(targetName);
+        const s = normalizeVietnamese(srcName);
+        if (!t || !s) return 0;
+        if (t === s) return 1;
+        for (const [k, list] of aliases) {
+          if (t.includes(k) && list.some((a) => s.includes(a))) return 0.92;
+        }
+        if (t.includes(s) || s.includes(t)) {
+          if (Math.min(t.length, s.length) / Math.max(t.length, s.length) >= 0.55) return 0.85;
+        }
+        return 0;
+      }
+
+      targetCourses.forEach((tCourse, tIdx) => {
+        if (isGraduationCourse(tCourse.tenHp)) {
+          decisions.push({
+            targetIdx: tIdx,
+            primaryCourseIdx: -1,
+            secondaryCourseIdx: -1,
+            isLlctSpecial: false,
+            status: "Không được miễn",
+            note: "Thuộc khối kiến thức tốt nghiệp, không được xét miễn giảm",
+          });
+          return;
+        }
+
+        const tNorm = normalizeVietnamese(tCourse.tenHp);
+        const reqTc = tCourse.isElective ? ELECTIVE_COURSE_TC : (tCourse.batBuoc || tCourse.tuChon || 2);
+        const isLlct =
+          tNorm.includes("triet hoc mac lenin") ||
+          tNorm.includes("kinh te chinh tri mac lenin") ||
+          tNorm.includes("chu nghia xa hoi khoa hoc") ||
+          tNorm.includes("lich su dang cong san viet nam");
+
+        let bestIdx = -1;
+        let bestSim = 0;
+
+        studentCourses.forEach((sCourse, sIdx) => {
+          if (usedIndices.has(sIdx)) return;
+          if (!isPassingScore(sCourse.score)) return;
+          if (isPracticalCourseName(tCourse.tenHp) !== isPracticalCourseName(sCourse.tenHp)) return;
+          const sim = similarity(tCourse.tenHp, sCourse.tenHp);
+          if (sim >= 0.8 && sim > bestSim) {
+            bestSim = sim;
+            bestIdx = sIdx;
+          }
+        });
+
+        if (bestIdx === -1) {
+          decisions.push({
+            targetIdx: tIdx,
+            primaryCourseIdx: -1,
+            secondaryCourseIdx: -1,
+            isLlctSpecial: false,
+            status: "Không tìm thấy",
+            note: "Không tìm thấy môn tương đương có nội dung phù hợp",
+          });
+          return;
+        }
+
+        const mc = studentCourses[bestIdx];
+        usedIndices.add(bestIdx);
+        const unitStr = state.isDvhtSystem ? `${mc.dvhtRaw} ĐVHT = ${mc.tcConverted} TC` : `${mc.tcConverted} TC`;
+
+        if (mc.tcConverted >= reqTc) {
+          decisions.push({
+            targetIdx: tIdx,
+            primaryCourseIdx: bestIdx,
+            secondaryCourseIdx: -1,
+            isLlctSpecial: isLlct,
+            status: "Tương đương",
+            note: isLlct
+              ? `Quy đổi tương đương môn LLCT (${mc.tenHp}: ${unitStr} >= ${reqTc} TC)`
+              : `Cùng bản chất môn học (${mc.tenHp}: ${unitStr} >= ${reqTc} TC)`,
+          });
+        } else {
+          decisions.push({
+            targetIdx: tIdx,
+            primaryCourseIdx: bestIdx,
+            secondaryCourseIdx: -1,
+            isLlctSpecial: false,
+            status: "Cần xem xét",
+            note: `Cùng bản chất môn học nhưng thiếu số tín chỉ (đã học ${unitStr} / yêu cầu ${reqTc} TC)`,
+          });
+        }
+      });
+
+      return { decisions };
+    }
+
+    function applyDecisionsToRows(normalizedCourses, targetCourses, decisions) {
+      const decMap = new Map();
+      (decisions || []).forEach((d) => decMap.set(d.targetIdx, d));
+
+      const rows = [];
+      targetCourses.forEach((tCourse, tIdx) => {
+        const dec = decMap.get(tIdx) || {
+          primaryCourseIdx: -1,
+          secondaryCourseIdx: -1,
+          isLlctSpecial: false,
+          status: isGraduationCourse(tCourse.tenHp) ? "Không được miễn" : "Không tìm thấy",
+          note: isGraduationCourse(tCourse.tenHp)
+            ? "Thuộc khối kiến thức tốt nghiệp, không được xét miễn giảm"
+            : "Không tìm thấy môn tương đương có nội dung phù hợp",
+        };
+
+        const pCourse =
+          dec.primaryCourseIdx >= 0 && dec.primaryCourseIdx < normalizedCourses.length
+            ? normalizedCourses[dec.primaryCourseIdx]
+            : null;
+        const sCourse =
+          dec.secondaryCourseIdx >= 0 && dec.secondaryCourseIdx < normalizedCourses.length
+            ? normalizedCourses[dec.secondaryCourseIdx]
+            : null;
+
+        const validPrimary = pCourse && isPassingScore(pCourse.score) ? pCourse : null;
+        const validSub = sCourse && isPassingScore(sCourse.score) ? sCourse : null;
+
+        let status = dec.status;
+        let note = dec.note;
+        if (pCourse && !validPrimary) {
+          status = "Không tìm thấy";
+          note = `Môn "${pCourse.tenHp}" có điểm dưới 5.0 (${pCourse.score}) nên không được quy đổi`;
+        }
+
+        rows.push({
+          uid: nextUid(),
+          isSubRow: false,
+          oldTenHp: validPrimary ? validPrimary.tenHp : "",
+          diem: validPrimary ? validPrimary.score : "",
+          oldTc: validPrimary ? validPrimary.tcConverted : null,
+          oldDvht: validPrimary && state.isDvhtSystem ? validPrimary.dvhtRaw : null,
+          maHp: tCourse.maHp,
+          newTenHp: tCourse.tenHp,
+          batBuoc: tCourse.isElective ? null : tCourse.batBuoc,
+          tuChon: tCourse.isElective ? ELECTIVE_COURSE_TC : tCourse.tuChon,
+          isElective: Boolean(tCourse.isElective),
+          status,
+          note: validSub ? (note.includes("Đã kết hợp") ? note : `Đã kết hợp môn ${validSub.tenHp}`) : note,
+          llctGroupKey: dec.isLlctSpecial && validPrimary ? `LLCT_${normalizeVietnamese(validPrimary.tenHp)}` : null,
+        });
+
+        if (validSub) {
+          rows.push({
+            uid: nextUid(),
+            isSubRow: true,
+            oldTenHp: validSub.tenHp,
+            diem: validSub.score,
+            oldTc: validSub.tcConverted,
+            oldDvht: state.isDvhtSystem ? validSub.dvhtRaw : null,
+            maHp: "",
+            newTenHp: "",
+            batBuoc: null,
+            tuChon: null,
+            isElective: false,
+            status,
+            note: "Học phần thực hành/thí nghiệm ghép bù tín chỉ",
+            llctGroupKey: null,
+          });
+        }
+      });
+
+      state.matchedRows = rows;
+      state.selectedRowUids.clear();
+      state.undoStack = [];
+      updateUndoButton();
+    }
+
+    async function runMatchingForCourses(normalizedCourses) {
+      let matchResult;
+      if (state.isDemoMode) {
+        matchResult = buildRuleBasedFallbackDecisions(normalizedCourses, state.excelMeta.targetCourses);
+      } else {
+        try {
+          matchResult = await matchCoursesWithGemini(
+            normalizedCourses,
+            state.excelMeta.targetCourses,
+            state.isDvhtSystem
+          );
+        } catch (err) {
+          console.warn("Fallback to rule-based matcher:", err);
+          matchResult = buildRuleBasedFallbackDecisions(normalizedCourses, state.excelMeta.targetCourses);
+        }
+      }
+      applyDecisionsToRows(normalizedCourses, state.excelMeta.targetCourses, matchResult?.decisions || []);
+    }
+
+    // =========================================================================
+    // 6. QUY TRÌNH THẨM ĐỊNH & ĐỐI CHIẾU 5 BƯỚC
+    // =========================================================================
+    async function runFiveStepPipeline() {
+      const btnRun = document.getElementById("btnRunProcess");
+      const btnRunText = document.getElementById("btnRunText");
+
+      if (!state.isDemoMode && !state.images.length) {
+        showToast('Vui lòng tải lên ít nhất 1 ảnh bảng điểm hoặc bấm "Chạy thử dữ liệu mẫu".', "warning");
+        return;
+      }
+
+      hideStopAlert();
+      resetAllSteps();
+      btnRun.disabled = true;
+      btnRunText.textContent = "Đang xử lý 5 bước...";
+
+      try {
+        if (!state.excelMeta) {
+          const defaultWb = await buildStandardTemplateWorkbook();
+          const buf = await defaultWb.xlsx.writeBuffer();
+          const sheetJsWb = XLSX.read(new Uint8Array(buf), { type: "array" });
+          state.sheetJsWorkbook = sheetJsWb;
+          state.excelFileName = "0. mau_GT_Chuan.xlsx";
+          state.excelMeta = parseExcelWorkbookStructure(sheetJsWb, state.excelFileName);
+          updateExcelUiBox();
+        }
+
+        // Bước 1 & 2
+        setStepStatus(1, "running", "Đang trích xuất thông tin sinh viên...");
+        setStepStatus(2, "running", "Đang đọc danh sách học phần từ ảnh...");
+
+        const extracted = state.isDemoMode
+          ? JSON.parse(JSON.stringify(DEMO_TRANSCRIPT_PAYLOAD))
+          : await extractTranscriptFromImages(state.images);
+
+        state.studentInfo = {
+          hoTen: extracted.studentInfo?.hoTen || "",
+          truong: extracted.studentInfo?.truong || "",
+          nganh: extracted.studentInfo?.nganh || "",
+          trinhDo: extracted.studentInfo?.trinhDo || "",
+          namTN: extracted.studentInfo?.namTN || "",
+          htdt: extracted.studentInfo?.htdt || "",
+        };
+
+        setStepStatus(1, "done", state.studentInfo.hoTen ? `SV: ${state.studentInfo.hoTen}` : "Đã trích xuất thông tin");
+        setStepStatus(2, "done", `Đã trích xuất ${(extracted.courses || []).length} học phần`);
+
+        // Bước 3: Kiểm định khẩn cấp
+        setStepStatus(3, "running", "Kiểm định độ nét & hệ đào tạo...");
+        const creditSys = String(extracted.creditSystem || "TC").toUpperCase();
+
+        if (extracted.isBlurry) {
+          setStepStatus(3, "error", "DỪNG: Ảnh mờ / khó đọc");
+          showStopAlert(
+            "⚠️ CẢNH BÁO DỪNG: ẢNH BẢNG ĐIỂM MỜ HOẶC KHÓ ĐỌC CHÍNH XÁC",
+            extracted.blurReason || "Ảnh chụp bị mờ, lóa sáng hoặc mất chữ. Vui lòng chụp lại ảnh rõ nét hơn."
+          );
+          return;
+        }
+
+        if (creditSys === "MODULE") {
+          setStepStatus(3, "error", "DỪNG: Hệ Mô-đun (Module)");
+          showStopAlert(
+            "⚠️ CẢNH BÁO DỪNG: BẢNG ĐIỂM SỬ DỤNG HỆ MÔ-ĐUN, KHÔNG THỂ TỰ QUY ĐỔI",
+            "Bảng điểm sử dụng hệ Mô-đun (Module). Hệ thống đã dừng quy trình và khóa xuất file Excel."
+          );
+          return;
+        }
+
+        setStepStatus(3, "done", `Đạt chuẩn (${creditSys === "DVHT" ? "Hệ ĐVHT" : "Hệ Tín chỉ"})`);
+
+        // Bước 4: Quy đổi ĐVHT -> TC
+        state.isDvhtSystem = creditSys === "DVHT";
+        setStepStatus(4, "running", state.isDvhtSystem ? "Đang quy đổi ĐVHT sang TC..." : "Bảng điểm hệ TC chuẩn...");
+
+        const normalizedCourses = (extracted.courses || []).map((c) => {
+          const rawVal = Number(c.creditsRaw) || 0;
+          const tcConverted = state.isDvhtSystem ? convertDvhtToTc(rawVal) : rawVal;
+          return {
+            maHp: c.maHp || "",
+            tenHp: c.tenHp || "",
+            creditsRaw: rawVal,
+            dvhtRaw: state.isDvhtSystem ? rawVal : null,
+            tcConverted,
+            score: String(c.score ?? ""),
+            isPractical: Boolean(c.isPractical) || isPracticalCourseName(c.tenHp || ""),
+          };
+        });
+        state.transcriptCourses = normalizedCourses;
+
+        setStepStatus(
+          4,
+          "done",
+          state.isDvhtSystem ? "Đã chèn cột Số ĐVHT & quy đổi TC" : "Giữ nguyên hệ Tín chỉ (TC)"
+        );
+
+        // Bước 5: Đối chiếu & hiển thị kết quả
+        setStepStatus(5, "running", "Đang đối chiếu từng học phần...");
+        await runMatchingForCourses(normalizedCourses);
+        setStepStatus(5, "done", `Hoàn tất đối chiếu ${state.matchedRows.length} dòng`);
+
+        renderResultsSection();
+        showToast("Đã hoàn tất đối chiếu chương trình đào tạo!", "success");
+      } catch (err) {
+        console.error(err);
+        showToast(`Lỗi xử lý: ${err.message}`, "error");
+      } finally {
+        btnRun.disabled = false;
+        btnRunText.textContent = "Bắt đầu Đối chiếu & Xét Quy đổi";
+      }
+    }
+
+    // =========================================================================
+    // 7. HIỂN THỊ BẢNG KẾT QUẢ, CHỈNH SỬA TRỰC TIẾP & KÉO THẢ DÒNG
+    // =========================================================================
+    function pushUndoSnapshot() {
+      state.undoStack.push(JSON.parse(JSON.stringify(state.matchedRows)));
+      if (state.undoStack.length > 25) state.undoStack.shift();
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      document.getElementById("btnUndoEdit").disabled = state.undoStack.length === 0;
+    }
+
+    function updateSummaryStats() {
+      let eqC = 0, eqTc = 0, rvC = 0, rvTc = 0, nfC = 0, nfTc = 0, neC = 0, neTc = 0, elMatchedTc = 0;
+
+      state.matchedRows.forEach((r) => {
+        if (r.isSubRow) return;
+        const reqTc = r.isElective ? ELECTIVE_COURSE_TC : (Number(r.batBuoc) || Number(r.tuChon) || 0);
+        if (r.status === "Tương đương") {
+          eqC++; eqTc += reqTc;
+          if (r.isElective) elMatchedTc += ELECTIVE_COURSE_TC;
+        } else if (r.status === "Cần xem xét") {
+          rvC++; rvTc += reqTc;
+          if (r.isElective) elMatchedTc += ELECTIVE_COURSE_TC;
+        } else if (r.status === "Không được miễn") {
+          neC++; neTc += reqTc;
+        } else {
+          nfC++; nfTc += reqTc;
+        }
+      });
+
+      document.getElementById("statEquivCount").textContent = eqC;
+      document.getElementById("statEquivTC").textContent = eqTc;
+      document.getElementById("statReviewCount").textContent = rvC;
+      document.getElementById("statReviewTC").textContent = rvTc;
+      document.getElementById("statNotFoundCount").textContent = nfC;
+      document.getElementById("statNotFoundTC").textContent = nfTc;
+      document.getElementById("statNotExemptCount").textContent = neC;
+      document.getElementById("statNotExemptTC").textContent = neTc;
+      document.getElementById("electiveMatchedCounter").textContent = Math.min(elMatchedTc, MAX_ELECTIVE_SUM_TC);
+    }
+
+    function getFilteredRows() {
+      const q = normalizeVietnamese(document.getElementById("searchInput").value || "");
+      const st = document.getElementById("statusFilter").value || "ALL";
+      return state.matchedRows.filter((row) => {
+        if (st !== "ALL" && row.status !== st) return false;
+        if (!q) return true;
+        return normalizeVietnamese(`${row.oldTenHp} ${row.maHp} ${row.newTenHp} ${row.note}`).includes(q);
+      });
+    }
+
+    function renderResultsSection() {
+      const sec = document.getElementById("resultsSection");
+      sec.classList.remove("hidden");
+
+      document.getElementById("infoHoTen").value = state.studentInfo.hoTen || "";
+      document.getElementById("infoTruong").value = state.studentInfo.truong || "";
+      document.getElementById("infoNganh").value = state.studentInfo.nganh || "";
+      document.getElementById("infoTrinhDo").value = state.studentInfo.trinhDo || "";
+      document.getElementById("infoNamTN").value = state.studentInfo.namTN || "";
+      document.getElementById("infoHTDT").value = state.studentInfo.htdt || "";
+
+      document.getElementById("extractedCoursesCountBadge").textContent = state.transcriptCourses.length;
+      document.getElementById("creditSystemBadge").textContent = state.isDvhtSystem
+        ? "Hệ Đơn vị học trình (ĐVHT → TC)"
+        : "Hệ Tín chỉ chuẩn (TC)";
+
+      const thDvht = document.getElementById("thDvhtCol");
+      if (state.isDvhtSystem) thDvht.classList.remove("hidden");
+      else thDvht.classList.add("hidden");
+
+      updateSummaryStats();
+      renderPreviewTable();
+      sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function renderPreviewTable() {
+      const tbody = document.getElementById("previewTableBody");
+      const filtered = getFilteredRows();
+
+      document.getElementById("visibleRowCounter").textContent = filtered.length;
+      const delSelBtn = document.getElementById("btnDeleteSelectedRows");
+      document.getElementById("selectedRowsCount").textContent = state.selectedRowUids.size;
+      if (state.selectedRowUids.size > 0) delSelBtn.classList.remove("hidden");
+      else delSelBtn.classList.add("hidden");
+
+      if (!filtered.length) {
+        const span = state.isDvhtSystem ? 14 : 13;
+        tbody.innerHTML = `<tr><td colspan="${span}" class="py-8 text-center text-slate-400">Không có dòng học phần nào phù hợp với bộ lọc.</td></tr>`;
+        refreshIcons();
+        return;
+      }
+
+      const badgeColors = {
+        "Tương đương": "bg-[#C6EFCE] text-[#006100] border-emerald-300",
+        "Cần xem xét": "bg-[#FFEB9C] text-[#9C6500] border-amber-300",
+        "Không tìm thấy": "bg-[#FFC7CE] text-[#9C0006] border-rose-300",
+        "Không được miễn": "bg-[#E0E0E0] text-[#333333] border-slate-300",
+      };
+
+      let stt = 0;
+      const sttMap = new Map();
+      state.matchedRows.forEach((r) => {
+        if (!r.isSubRow) {
+          stt++;
+          sttMap.set(r.uid, stt);
+        } else {
+          sttMap.set(r.uid, "+");
+        }
+      });
+
+      tbody.innerHTML = filtered
+        .map((row) => {
+          const isSel = state.selectedRowUids.has(row.uid);
+          const bg = row.isSubRow ? "bg-emerald-50/70" : isSel ? "bg-sky-50/90" : "hover:bg-sky-50/40";
+          const tcVal = row.isElective ? ELECTIVE_COURSE_TC : (row.tuChon ?? "");
+          return `
+          <tr data-uid="${row.uid}" draggable="true" class="${bg} transition-colors">
+            <td class="py-2 px-2 text-center border-r border-sky-100">
+              <input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${row.uid}', this.checked)"
+                class="w-3.5 h-3.5 rounded border-slate-300 text-sky-600 cursor-pointer" />
+            </td>
+            <td class="py-2 px-1.5 text-center border-r border-sky-100">
+              <div class="inline-flex items-center gap-0.5">
+                <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-sky-600 p-0.5" title="Kéo thả đổi vị trí">
+                  <i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i>
+                </span>
+                <button type="button" onclick="moveRowByOffset('${row.uid}', -1)" class="p-0.5 rounded hover:bg-sky-100 text-slate-500 hover:text-sky-700 cursor-pointer" title="Lên">
+                  <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="moveRowByOffset('${row.uid}', 1)" class="p-0.5 rounded hover:bg-sky-100 text-slate-500 hover:text-sky-700 cursor-pointer" title="Xuống">
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+            <td class="py-2 px-2 text-center font-bold text-slate-600 border-r border-sky-100">${sttMap.get(row.uid)}</td>
+            <td class="py-1.5 px-2 border-r border-sky-100">
+              <input type="text" value="${escapeHtml(row.oldTenHp)}" onchange="updateRowField('${row.uid}', 'oldTenHp', this.value)"
+                placeholder="—" class="w-full bg-transparent hover:bg-white focus:bg-white rounded px-2 py-1 text-xs font-medium text-slate-800 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-1.5 border-r border-sky-100">
+              <input type="text" value="${escapeHtml(row.diem)}" onchange="updateRowField('${row.uid}', 'diem', this.value)"
+                placeholder="—" class="w-full text-center bg-transparent hover:bg-white focus:bg-white rounded px-1 py-1 text-xs font-semibold text-slate-800 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-1.5 border-r border-sky-100">
+              <input type="number" step="0.5" value="${row.oldTc ?? ""}" onchange="updateRowNumericField('${row.uid}', 'oldTc', this.value)"
+                placeholder="—" class="w-full text-center bg-transparent hover:bg-white focus:bg-white rounded px-1 py-1 text-xs font-semibold text-sky-800 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            ${
+              state.isDvhtSystem
+                ? `<td class="py-1.5 px-1.5 border-r border-sky-100">
+                    <input type="number" step="0.5" value="${row.oldDvht ?? ""}" onchange="updateRowNumericField('${row.uid}', 'oldDvht', this.value)"
+                      placeholder="—" class="w-full text-center bg-transparent hover:bg-white focus:bg-white rounded px-1 py-1 text-xs text-slate-700 border border-transparent focus:border-sky-400 focus:outline-none" />
+                  </td>`
+                : ""
+            }
+            <td class="py-1.5 px-1.5 border-r border-sky-100">
+              <input type="text" value="${escapeHtml(row.maHp)}" onchange="updateRowField('${row.uid}', 'maHp', this.value)"
+                class="w-full text-center font-mono bg-transparent hover:bg-white focus:bg-white rounded px-1 py-1 text-xs text-slate-700 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-2 border-r border-sky-100">
+              <input type="text" value="${escapeHtml(row.newTenHp)}" onchange="updateRowField('${row.uid}', 'newTenHp', this.value)"
+                class="w-full bg-transparent hover:bg-white focus:bg-white rounded px-2 py-1 text-xs font-medium text-slate-900 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-1 border-r border-sky-100">
+              <input type="number" step="1" value="${row.batBuoc ?? ""}" onchange="updateRowNumericField('${row.uid}', 'batBuoc', this.value)"
+                class="w-full text-center bg-transparent hover:bg-white focus:bg-white rounded px-1 py-1 text-xs text-slate-700 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-1 border-r border-sky-100">
+              <input type="number" step="1" value="${tcVal}" onchange="updateRowNumericField('${row.uid}', 'tuChon', this.value)"
+                class="w-full text-center bg-transparent hover:bg-white focus:bg-white rounded px-1 py-1 text-xs font-semibold text-cyan-800 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-2 border-r border-sky-100">
+              <select onchange="updateRowStatus('${row.uid}', this.value)"
+                class="w-full rounded-lg border px-2 py-1 text-xs font-bold ${badgeColors[row.status] || badgeColors["Không tìm thấy"]} focus:outline-none cursor-pointer">
+                <option value="Tương đương" ${row.status === "Tương đương" ? "selected" : ""}>Tương đương</option>
+                <option value="Cần xem xét" ${row.status === "Cần xem xét" ? "selected" : ""}>Cần xem xét</option>
+                <option value="Không tìm thấy" ${row.status === "Không tìm thấy" ? "selected" : ""}>Không tìm thấy</option>
+                <option value="Không được miễn" ${row.status === "Không được miễn" ? "selected" : ""}>Không được miễn</option>
+              </select>
+            </td>
+            <td class="py-1.5 px-2 border-r border-sky-100">
+              <input type="text" value="${escapeHtml(row.note)}" onchange="updateRowField('${row.uid}', 'note', this.value)"
+                class="w-full bg-transparent hover:bg-white focus:bg-white rounded px-2 py-1 text-xs text-slate-600 border border-transparent focus:border-sky-400 focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-1.5 text-center">
+              <div class="inline-flex items-center gap-0.5">
+                <button type="button" onclick="openAssignModalForRow('${row.uid}')" title="Gán / sửa quy đổi" class="p-1 rounded hover:bg-sky-100 text-sky-700 cursor-pointer">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="openInsertAfterRowModal('${row.uid}')" title="Chèn dòng dưới" class="p-1 rounded hover:bg-cyan-100 text-cyan-700 cursor-pointer">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="deleteSingleRow('${row.uid}')" title="Xóa dòng" class="p-1 rounded hover:bg-rose-100 text-rose-600 cursor-pointer">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join("");
+
+      attachDragAndDrop();
+      refreshIcons();
+    }
+
+    function attachDragAndDrop() {
+      const trs = document.querySelectorAll("#previewTableBody tr[data-uid]");
+      trs.forEach((tr) => {
+        const uid = tr.getAttribute("data-uid");
+        tr.addEventListener("dragstart", (e) => {
+          state.dragSourceUid = uid;
+          tr.classList.add("row-dragging");
+          e.dataTransfer.effectAllowed = "move";
+        });
+        tr.addEventListener("dragend", () => {
+          state.dragSourceUid = null;
+          trs.forEach((r) => r.classList.remove("row-dragging", "drop-target-above", "drop-target-below"));
+        });
+        tr.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          if (!state.dragSourceUid || state.dragSourceUid === uid) return;
+          const rect = tr.getBoundingClientRect();
+          const isTop = e.clientY - rect.top < rect.height / 2;
+          tr.classList.toggle("drop-target-above", isTop);
+          tr.classList.toggle("drop-target-below", !isTop);
+        });
+        tr.addEventListener("dragleave", () => {
+          tr.classList.remove("drop-target-above", "drop-target-below");
+        });
+        tr.addEventListener("drop", (e) => {
+          e.preventDefault();
+          const srcUid = state.dragSourceUid;
+          if (!srcUid || srcUid === uid) return;
+          const rect = tr.getBoundingClientRect();
+          const insertBefore = e.clientY - rect.top < rect.height / 2;
+          const fromIdx = state.matchedRows.findIndex((r) => r.uid === srcUid);
+          if (fromIdx === -1) return;
+
+          pushUndoSnapshot();
+          const [moved] = state.matchedRows.splice(fromIdx, 1);
+          let toIdx = state.matchedRows.findIndex((r) => r.uid === uid);
+          if (toIdx === -1) state.matchedRows.push(moved);
+          else state.matchedRows.splice(insertBefore ? toIdx : toIdx + 1, 0, moved);
+          renderPreviewTable();
+        });
+      });
+    }
+
+    window.toggleRowSelect = function (uid, checked) {
+      if (checked) state.selectedRowUids.add(uid);
+      else state.selectedRowUids.delete(uid);
+      renderPreviewTable();
+    };
+
+    window.updateRowField = function (uid, field, val) {
+      const row = state.matchedRows.find((r) => r.uid === uid);
+      if (!row) return;
+      pushUndoSnapshot();
+      row[field] = val;
+      if (field === "diem" && val && !isPassingScore(val) && (row.status === "Tương đương" || row.status === "Cần xem xét")) {
+        row.status = "Không tìm thấy";
+        row.note = `Điểm môn học (${val}) dưới 5.0 nên không đủ điều kiện quy đổi`;
+        updateSummaryStats();
+        renderPreviewTable();
+        showToast('Điểm dưới 5.0 không quy đổi — đã chuyển sang "Không tìm thấy".', "warning");
+      }
+    };
+
+    window.updateRowNumericField = function (uid, field, val) {
+      const row = state.matchedRows.find((r) => r.uid === uid);
+      if (!row) return;
+      pushUndoSnapshot();
+      const num = val === "" ? null : Number(val);
+      row[field] = num;
+      if (field === "tuChon" && num !== null) row.isElective = true;
+      updateSummaryStats();
+    };
+
+    window.updateRowStatus = function (uid, status) {
+      const row = state.matchedRows.find((r) => r.uid === uid);
+      if (!row) return;
+      if ((status === "Tương đương" || status === "Cần xem xét") && row.diem && !isPassingScore(row.diem)) {
+        showToast("Môn học có điểm dưới 5.0 (< 5.0) không đủ điều kiện quy đổi!", "error");
+        renderPreviewTable();
+        return;
+      }
+      pushUndoSnapshot();
+      row.status = status;
+      updateSummaryStats();
+      renderPreviewTable();
+    };
+
+    window.moveRowByOffset = function (uid, offset) {
+      const idx = state.matchedRows.findIndex((r) => r.uid === uid);
+      const targetIdx = idx + offset;
+      if (idx === -1 || targetIdx < 0 || targetIdx >= state.matchedRows.length) return;
+      pushUndoSnapshot();
+      const [item] = state.matchedRows.splice(idx, 1);
+      state.matchedRows.splice(targetIdx, 0, item);
+      renderPreviewTable();
+    };
+
+    window.deleteSingleRow = function (uid) {
+      const idx = state.matchedRows.findIndex((r) => r.uid === uid);
+      if (idx === -1) return;
+      pushUndoSnapshot();
+      state.matchedRows.splice(idx, 1);
+      state.selectedRowUids.delete(uid);
+      updateSummaryStats();
+      renderPreviewTable();
+    };
+
+    // =========================================================================
+    // 8. MODAL THÊM / GÁN HỌC PHẦN & DANH SÁCH TRÍCH XUẤT
+    // =========================================================================
+    function openAddOrEditCourseModal({ mode = "ADD", targetUid = null }) {
+      const modal = document.getElementById("addCourseModal");
+      const dvhtWrap = document.getElementById("modalDvhtFieldWrap");
+      if (state.isDvhtSystem) dvhtWrap.classList.remove("hidden");
+      else dvhtWrap.classList.add("hidden");
+
+      const quickSelect = document.getElementById("quickSelectTranscriptCourse");
+      quickSelect.innerHTML =
+        `<option value="">-- Nhập thủ công hoặc chọn môn từ bảng điểm --</option>` +
+        state.transcriptCourses
+          .map((c, idx) => {
+            const pass = isPassingScore(c.score);
+            const warn = pass ? "" : " [Điểm < 5 - Không quy đổi]";
+            const u = state.isDvhtSystem ? `${c.dvhtRaw} ĐVHT = ${c.tcConverted} TC` : `${c.tcConverted} TC`;
+            return `<option value="${idx}">${escapeHtml(c.maHp ? c.maHp + " - " : "")}${escapeHtml(c.tenHp)} (${u} | Điểm: ${escapeHtml(c.score)})${warn}</option>`;
+          })
+          .join("");
+
+      const posSelect = document.getElementById("modalInsertPosition");
+      let optHtml = `<option value="END">Thêm vào cuối bảng học phần</option>`;
+      state.matchedRows.forEach((r, idx) => {
+        optHtml += `<option value="AFTER:${r.uid}">Chèn ngay sau: ${idx + 1}. ${escapeHtml((r.newTenHp || r.oldTenHp || "").slice(0, 42))}</option>`;
+      });
+      if (mode === "ASSIGN" && targetUid) {
+        optHtml = `<option value="ASSIGN:${targetUid}" selected>Cập nhật trực tiếp dòng đang chọn</option>` + optHtml;
+      }
+      posSelect.innerHTML = optHtml;
+      if (mode === "AFTER" && targetUid) posSelect.value = `AFTER:${targetUid}`;
+
+      const targetRow = targetUid ? state.matchedRows.find((r) => r.uid === targetUid) : null;
+      if (mode === "ASSIGN" && targetRow) {
+        document.getElementById("addCourseModalTitle").textContent = "Gán / Sửa Học phần Quy đổi";
+        document.getElementById("modalSubmitBtnText").textContent = "Lưu thay đổi";
+        document.getElementById("modalOldTenHp").value = targetRow.oldTenHp || "";
+        document.getElementById("modalDiem").value = targetRow.diem || "";
+        document.getElementById("modalOldTc").value = targetRow.oldTc ?? "";
+        document.getElementById("modalOldDvht").value = targetRow.oldDvht ?? "";
+        document.getElementById("modalIsElective").checked = Boolean(targetRow.isElective);
+        document.getElementById("modalMaHp").value = targetRow.maHp || "";
+        document.getElementById("modalNewTenHp").value = targetRow.newTenHp || "";
+        document.getElementById("modalBatBuoc").value = targetRow.batBuoc ?? "";
+        document.getElementById("modalTuChon").value = targetRow.isElective ? ELECTIVE_COURSE_TC : (targetRow.tuChon ?? "");
+        document.getElementById("modalStatus").value = targetRow.status === "Không tìm thấy" ? "Tương đương" : targetRow.status;
+        document.getElementById("modalNote").value = targetRow.note || "Quy đổi tương đương";
+        document.getElementById("modalIsSubRow").checked = Boolean(targetRow.isSubRow);
+      } else {
+        document.getElementById("addCourseModalTitle").textContent = "Thêm Học phần Quy đổi Mới";
+        document.getElementById("modalSubmitBtnText").textContent = "Thêm vào bảng";
+        document.getElementById("modalOldTenHp").value = "";
+        document.getElementById("modalDiem").value = "";
+        document.getElementById("modalOldTc").value = "";
+        document.getElementById("modalOldDvht").value = "";
+        document.getElementById("modalIsElective").checked = false;
+        document.getElementById("modalMaHp").value = "";
+        document.getElementById("modalNewTenHp").value = "";
+        document.getElementById("modalBatBuoc").value = "2";
+        document.getElementById("modalTuChon").value = "";
+        document.getElementById("modalStatus").value = "Tương đương";
+        document.getElementById("modalNote").value = "Bổ sung quy đổi tương đương";
+        document.getElementById("modalIsSubRow").checked = false;
+      }
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      refreshIcons();
+    }
+
+    window.openAssignModalForRow = (uid) => openAddOrEditCourseModal({ mode: "ASSIGN", targetUid: uid });
+    window.openInsertAfterRowModal = (uid) => openAddOrEditCourseModal({ mode: "AFTER", targetUid: uid });
+
+    function renderExtractedTranscriptTable() {
+      const tbody = document.getElementById("extractedTranscriptTbody");
+      document.getElementById("modalTranscriptSystemLabel").textContent = state.isDvhtSystem ? "Đơn vị học trình (ĐVHT)" : "Tín chỉ (TC)";
+
+      if (!state.transcriptCourses.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Chưa có môn học nào. Bấm "Thêm môn học từ bảng điểm" để nhập.</td></tr>`;
+        refreshIcons();
+        return;
+      }
+
+      tbody.innerHTML = state.transcriptCourses
+        .map(
+          (c, idx) => `
+          <tr class="hover:bg-sky-50/50">
+            <td class="py-1.5 px-2 text-center font-semibold text-slate-500">${idx + 1}</td>
+            <td class="py-1.5 px-2">
+              <input type="text" value="${escapeHtml(c.maHp)}" onchange="updateExtractedCourse(${idx}, 'maHp', this.value)"
+                class="w-full rounded border border-slate-200 px-1.5 py-1 font-mono text-xs focus:outline-none focus:border-sky-500" />
+            </td>
+            <td class="py-1.5 px-2">
+              <input type="text" value="${escapeHtml(c.tenHp)}" onchange="updateExtractedCourse(${idx}, 'tenHp', this.value)"
+                class="w-full rounded border border-slate-200 px-2 py-1 text-xs font-medium focus:outline-none focus:border-sky-500" />
+            </td>
+            <td class="py-1.5 px-2 text-center">
+              <input type="number" step="0.5" value="${c.creditsRaw}" onchange="updateExtractedCourse(${idx}, 'creditsRaw', this.value)"
+                class="w-full rounded border border-slate-200 px-1.5 py-1 text-center text-xs focus:outline-none focus:border-sky-500" />
+            </td>
+            <td class="py-1.5 px-2 text-center font-bold text-sky-700">${c.tcConverted}</td>
+            <td class="py-1.5 px-2 text-center">
+              <input type="text" value="${escapeHtml(c.score)}" onchange="updateExtractedCourse(${idx}, 'score', this.value)"
+                class="w-full rounded border border-slate-200 px-1.5 py-1 text-center text-xs font-semibold focus:outline-none focus:border-sky-500" />
+            </td>
+            <td class="py-1.5 px-2 text-center">
+              <button type="button" onclick="removeExtractedCourse(${idx})" class="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>`
+        )
+        .join("");
+      refreshIcons();
+    }
+
+    window.updateExtractedCourse = function (idx, field, val) {
+      const item = state.transcriptCourses[idx];
+      if (!item) return;
+      if (field === "creditsRaw") {
+        const num = Number(val) || 0;
+        item.creditsRaw = num;
+        item.dvhtRaw = state.isDvhtSystem ? num : null;
+        item.tcConverted = state.isDvhtSystem ? convertDvhtToTc(num) : num;
+        renderExtractedTranscriptTable();
+      } else {
+        item[field] = val;
+        if (field === "tenHp") item.isPractical = isPracticalCourseName(val);
+      }
+    };
+
+    window.removeExtractedCourse = function (idx) {
+      state.transcriptCourses.splice(idx, 1);
+      renderExtractedTranscriptTable();
+    };
+
+    // =========================================================================
+    // 9. XUẤT FILE EXCEL (.XLSX) ĐỊNH DẠNG CHUẨN
+    // =========================================================================
+    async function exportFormattedExcel() {
+      if (!state.matchedRows.length) {
+        showToast("Chưa có dữ liệu đối chiếu để xuất file Excel.", "warning");
+        return;
+      }
+
+      try {
+        let wb = null;
+        let ws = null;
+        let isCustomTemplate = false;
+
+        if (state.excelArrayBuffer && state.excelMeta) {
+          try {
+            const loaded = new ExcelJS.Workbook();
+            await loaded.xlsx.load(state.excelArrayBuffer);
+            const targetWs = loaded.getWorksheet(state.excelMeta.sheetName) || loaded.worksheets[0];
+            if (targetWs) {
+              wb = loaded;
+              ws = targetWs;
+              isCustomTemplate = true;
+            }
+          } catch (e) {
+            console.warn("Sử dụng biểu mẫu chuẩn khi xuất Excel:", e);
+          }
+        }
+
+        if (!wb || !ws) {
+          wb = await buildStandardTemplateWorkbook();
+          ws = wb.getWorksheet("THPT");
+          isCustomTemplate = false;
+        }
+
+        const infoPairs = [
+          document.getElementById("infoHoTen").value,
+          document.getElementById("infoTruong").value,
+          document.getElementById("infoNganh").value,
+          document.getElementById("infoTrinhDo").value,
+          document.getElementById("infoNamTN").value,
+          document.getElementById("infoHTDT").value,
+        ];
+        infoPairs.forEach((val, i) => {
+          const cell = ws.getCell(i + 1, 2);
+          cell.value = String(val || "").trim();
+          cell.font = { name: "Times New Roman", size: 12, bold: i === 0 };
+          cell.alignment = { horizontal: "left", vertical: "center" };
+        });
+
+        const isDvht = state.isDvhtSystem;
+        const headerRow = isCustomTemplate && state.excelMeta ? state.excelMeta.headerRow : 9;
+        const startRow = isCustomTemplate && state.excelMeta ? state.excelMeta.firstDataRow : 10;
+
+        if (isDvht) {
+          if (!isCustomTemplate) {
+            ws.unMergeCells("A7:J7");
+            ws.unMergeCells("A8:A9");
+            ws.unMergeCells("B8:D8");
+            ws.unMergeCells("E8:H8");
+            ws.unMergeCells("I8:I9");
+            ws.unMergeCells("J8:J9");
+
+            ws.spliceColumns(5, 0, []);
+
+            ws.mergeCells("A7:K7");
+            ws.mergeCells("A8:A9");
+            ws.mergeCells("B8:E8");
+            ws.mergeCells("F8:I8");
+            ws.mergeCells("J8:J9");
+            ws.mergeCells("K8:K9");
+          } else {
+            const tcCol = state.excelMeta.colMap.oldTc || 4;
+            ws.spliceColumns(tcCol + 1, 0, []);
+          }
+
+          const dvhtCol = isCustomTemplate ? (state.excelMeta.colMap.oldTc || 4) + 1 : 5;
+          const hCell = ws.getCell(headerRow, dvhtCol);
+          hCell.value = "Số ĐVHT";
+          hCell.font = { name: "Times New Roman", size: 12, bold: true };
+          hCell.alignment = { horizontal: "center", vertical: "center", wrapText: true };
+          hCell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+        }
+
+        const totalCols = isDvht ? 11 : 10;
+        const colIdx = isDvht
+          ? { tt: 1, oldName: 2, oldScore: 3, oldTc: 4, oldDvht: 5, newCode: 6, newName: 7, newBb: 8, newTc: 9, conclusion: 10, note: 11 }
+          : { tt: 1, oldName: 2, oldScore: 3, oldTc: 4, newCode: 5, newName: 6, newBb: 7, newTc: 8, conclusion: 9, note: 10 };
+
+        if (ws.rowCount >= startRow) {
+          ws.spliceRows(startRow, ws.rowCount - startRow + 1);
+        }
+
+        const thinBorder = {
+          top: { style: "thin" },
+          left: { style: "thin" },
+          bottom: { style: "thin" },
+          right: { style: "thin" },
+        };
+
+        const conclusionStyles = {
+          "Tương đương": { fill: "FFC6EFCE", fontColor: "FF006100", bold: true },
+          "Cần xem xét": { fill: "FFFFEB9C", fontColor: "FF9C6500", bold: true },
+          "Không tìm thấy": { fill: "FFFFC7CE", fontColor: "FF9C0006", bold: false },
+          "Không được miễn": { fill: "FFE0E0E0", fontColor: "FF333333", bold: true },
+        };
+
+        let mainStt = 0;
+        state.matchedRows.forEach((row, idx) => {
+          const r = startRow + idx;
+          const wsRow = ws.getRow(r);
+
+          if (!row.isSubRow) {
+            mainStt++;
+            wsRow.getCell(colIdx.tt).value = mainStt;
+          } else {
+            wsRow.getCell(colIdx.tt).value = "";
+          }
+
+          wsRow.getCell(colIdx.oldName).value = row.oldTenHp || null;
+          const scoreNum = parseFloat(String(row.diem || "").replace(",", "."));
+          wsRow.getCell(colIdx.oldScore).value = !isNaN(scoreNum) ? scoreNum : (row.diem || null);
+          if (!isNaN(scoreNum)) wsRow.getCell(colIdx.oldScore).numFmt = "0.0";
+
+          wsRow.getCell(colIdx.oldTc).value = row.oldTc !== null ? Number(row.oldTc) : null;
+          if (isDvht) {
+            wsRow.getCell(colIdx.oldDvht).value = row.oldDvht !== null ? Number(row.oldDvht) : null;
+          }
+
+          wsRow.getCell(colIdx.newCode).value = row.maHp || null;
+          wsRow.getCell(colIdx.newName).value = row.newTenHp || null;
+          wsRow.getCell(colIdx.newBb).value = row.batBuoc !== null ? Number(row.batBuoc) : null;
+          wsRow.getCell(colIdx.newTc).value = row.isElective
+            ? ELECTIVE_COURSE_TC
+            : (row.tuChon !== null ? Number(row.tuChon) : null);
+          wsRow.getCell(colIdx.conclusion).value = row.status;
+          wsRow.getCell(colIdx.note).value = row.note || "";
+
+          const cStyle = conclusionStyles[row.status] || conclusionStyles["Không tìm thấy"];
+          for (let c = 1; c <= totalCols; c++) {
+            const cell = wsRow.getCell(c);
+            cell.border = thinBorder;
+            if (c === colIdx.conclusion) {
+              cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: cStyle.fill } };
+              cell.font = { name: "Times New Roman", size: 12, bold: cStyle.bold, color: { argb: cStyle.fontColor } };
+              cell.alignment = { horizontal: "center", vertical: "center", wrapText: true };
+            } else {
+              if (row.isSubRow) {
+                cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2EFDA" } };
+              }
+              cell.font = { name: "Times New Roman", size: 12, bold: false };
+              const isLeft = c === colIdx.oldName || c === colIdx.newName || c === colIdx.note;
+              cell.alignment = { horizontal: isLeft ? "left" : "center", vertical: "center", wrapText: true };
+            }
+          }
+
+          const lines = Math.max(
+            1,
+            Math.ceil(String(row.note || "").length / 44),
+            Math.ceil(Math.max(String(row.oldTenHp || "").length, String(row.newTenHp || "").length) / 34)
+          );
+          wsRow.height = Math.max(24, lines * 17 + 6);
+        });
+
+        // Gộp ô dọc nhóm môn LLCT
+        let groupStart = -1;
+        let currentKey = null;
+        for (let i = 0; i <= state.matchedRows.length; i++) {
+          const item = state.matchedRows[i];
+          const key = item && !item.isSubRow ? item.llctGroupKey : null;
+          if (key && key === currentKey) continue;
+          if (currentKey && groupStart !== -1 && i - 1 > groupStart) {
+            const r1 = startRow + groupStart;
+            const r2 = startRow + i - 1;
+            const mergeCols = isDvht
+              ? [colIdx.oldName, colIdx.oldScore, colIdx.oldTc, colIdx.oldDvht]
+              : [colIdx.oldName, colIdx.oldScore, colIdx.oldTc];
+            mergeCols.forEach((mc) => {
+              for (let mr = r1 + 1; mr <= r2; mr++) ws.getCell(mr, mc).value = null;
+              ws.mergeCells(r1, mc, r2, mc);
+              ws.getCell(r1, mc).alignment = { horizontal: "center", vertical: "center", wrapText: true };
+            });
+          }
+          currentKey = key;
+          groupStart = key ? i : -1;
+        }
+
+        const endRow = startRow + state.matchedRows.length - 1;
+        const sumRow = endRow + 1;
+        const totRow = endRow + 2;
+
+        const oldTcL = colToLetter(colIdx.oldTc);
+        const oldDvhtL = isDvht ? colToLetter(colIdx.oldDvht) : null;
+        const newBbL = colToLetter(colIdx.newBb);
+        const newTcL = colToLetter(colIdx.newTc);
+
+        ws.mergeCells(sumRow, colIdx.newCode, sumRow, colIdx.newName);
+        ws.getCell(sumRow, colIdx.oldTc).value = { formula: `SUM(${oldTcL}${startRow}:${oldTcL}${endRow})` };
+        if (isDvht) {
+          ws.getCell(sumRow, colIdx.oldDvht).value = { formula: `SUM(${oldDvhtL}${startRow}:${oldDvhtL}${endRow})` };
+        }
+        ws.getCell(sumRow, colIdx.newBb).value = { formula: `SUM(${newBbL}${startRow}:${newBbL}${endRow})` };
+        ws.getCell(sumRow, colIdx.newTc).value = MAX_ELECTIVE_SUM_TC;
+
+        ws.mergeCells(totRow, 1, totRow, 2);
+        ws.mergeCells(totRow, colIdx.newBb, totRow, colIdx.newTc);
+        ws.getCell(totRow, 1).value = "Tổng số";
+        ws.getCell(totRow, colIdx.oldTc).value = { formula: `${oldTcL}${sumRow}/${newBbL}${totRow}` };
+        ws.getCell(totRow, colIdx.oldTc).numFmt = "0.0%";
+        ws.getCell(totRow, colIdx.newBb).value = { formula: `${newBbL}${sumRow}+${newTcL}${sumRow}` };
+
+        for (let r = sumRow; r <= totRow; r++) {
+          ws.getRow(r).height = 24;
+          for (let c = 1; c <= totalCols; c++) {
+            const cell = ws.getCell(r, c);
+            cell.font = { name: "Times New Roman", size: 12, bold: true };
+            cell.alignment = { horizontal: "center", vertical: "center" };
+            cell.border = thinBorder;
+          }
+        }
+
+        const widths = isDvht
+          ? [8, 38, 10, 13, 13, 15, 42, 12, 12, 25, 50]
+          : [8, 38, 10, 13, 15, 42, 12, 12, 25, 50];
+        widths.forEach((w, idx) => {
+          ws.getColumn(idx + 1).width = w;
+        });
+
+        const slug = normalizeVietnamese(infoPairs[0] || "Sinh_Vien")
+          .replace(/\s+/g, "_")
+          .replace(/[^a-zA-Z0-9_]/g, "");
+        const fileName = `Ket_qua_xet_mien_giam_${slug || "Sinh_Vien"}.xlsx`;
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
+
+        showToast(`Đã xuất thành công file "${fileName}"!`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast(`Lỗi khi xuất Excel: ${err.message}`, "error");
+      }
+    }
+
+    // =========================================================================
+    // 10. KHỞI TẠO SỰ KIỆN GIAO DIỆN
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      refreshIcons();
+
+      // Tải ảnh bảng điểm
+      const imageDropzone = document.getElementById("imageDropzone");
+      const imageInput = document.getElementById("imageInput");
+      imageDropzone.addEventListener("click", () => imageInput.click());
+      imageInput.addEventListener("change", (e) => {
+        handleImageFiles(e.target.files);
+        imageInput.value = "";
+      });
+      imageDropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        imageDropzone.classList.add("dropzone-active");
+      });
+      imageDropzone.addEventListener("dragleave", () => imageDropzone.classList.remove("dropzone-active"));
+      imageDropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        imageDropzone.classList.remove("dropzone-active");
+        handleImageFiles(e.dataTransfer.files);
+      });
+
+      document.getElementById("btnClearImages").addEventListener("click", () => {
+        state.images = [];
+        renderImageGrid();
+      });
+
+      document.getElementById("btnLoadDemoData").addEventListener("click", async () => {
+        state.images = [];
+        renderImageGrid();
+        state.isDemoMode = true;
+        showToast("Đang chạy thử với dữ liệu mẫu...", "info");
+        await runFiveStepPipeline();
+      });
+
+      // Tải file Excel CTĐT
+      const excelDropzone = document.getElementById("excelDropzone");
+      const excelInput = document.getElementById("excelInput");
+      excelDropzone.addEventListener("click", () => excelInput.click());
+      excelInput.addEventListener("change", (e) => {
+        if (e.target.files?.[0]) handleExcelFileUpload(e.target.files[0]);
+        excelInput.value = "";
+      });
+      excelDropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        excelDropzone.classList.add("dropzone-active");
+      });
+      excelDropzone.addEventListener("dragleave", () => excelDropzone.classList.remove("dropzone-active"));
+      excelDropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        excelDropzone.classList.remove("dropzone-active");
+        if (e.dataTransfer.files?.[0]) handleExcelFileUpload(e.dataTransfer.files[0]);
+      });
+
+      document.getElementById("excelSheetSelect").addEventListener("change", (e) => {
+        if (!state.sheetJsWorkbook) return;
+        try {
+          state.excelMeta = parseExcelWorkbookStructure(state.sheetJsWorkbook, state.excelFileName, e.target.value);
+          updateExcelUiBox();
+          showToast(`Đã chuyển sang Sheet "${e.target.value}".`, "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+
+      document.getElementById("btnRemoveExcel").addEventListener("click", () => {
+        state.sheetJsWorkbook = null;
+        state.excelArrayBuffer = null;
+        state.excelFileName = "";
+        state.excelMeta = null;
+        updateExcelUiBox();
+      });
+
+      document.getElementById("btnUseBuiltInTemplate").addEventListener("click", async () => {
+        const wb = await buildStandardTemplateWorkbook();
+        const buf = await wb.xlsx.writeBuffer();
+        const sheetJsWb = XLSX.read(new Uint8Array(buf), { type: "array" });
+        state.sheetJsWorkbook = sheetJsWb;
+        state.excelArrayBuffer = buf;
+        state.excelFileName = "0. mau_GT_Chuan.xlsx";
+        state.excelMeta = parseExcelWorkbookStructure(sheetJsWb, state.excelFileName);
+        updateExcelUiBox();
+        showToast("Đã nạp biểu mẫu chuẩn (79 học phần).", "success");
+      });
+
+      document.getElementById("btnDownloadSample").addEventListener("click", async () => {
+        const wb = await buildStandardTemplateWorkbook();
+        const buf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "0. mau_GT_Chuan.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(a.href);
+        showToast('Đã tải xuống "0. mau_GT_Chuan.xlsx".', "success");
+      });
+
+      // Chạy 5 bước & Xuất Excel
+      document.getElementById("btnRunProcess").addEventListener("click", runFiveStepPipeline);
+      document.getElementById("btnExportExcel").addEventListener("click", exportFormattedExcel);
+
+      // Bộ lọc & chọn dòng
+      document.getElementById("searchInput").addEventListener("input", renderPreviewTable);
+      document.getElementById("statusFilter").addEventListener("change", renderPreviewTable);
+      document.getElementById("selectAllRowsCheckbox").addEventListener("change", (e) => {
+        const filtered = getFilteredRows();
+        if (e.target.checked) filtered.forEach((r) => state.selectedRowUids.add(r.uid));
+        else filtered.forEach((r) => state.selectedRowUids.delete(r.uid));
+        renderPreviewTable();
+      });
+
+      // Thanh công cụ chỉnh sửa
+      document.getElementById("btnOpenAddCourseModal").addEventListener("click", () => openAddOrEditCourseModal({ mode: "ADD" }));
+
+      document.getElementById("btnDeleteSelectedRows").addEventListener("click", () => {
+        if (!state.selectedRowUids.size) return;
+        pushUndoSnapshot();
+        const count = state.selectedRowUids.size;
+        state.matchedRows = state.matchedRows.filter((r) => !state.selectedRowUids.has(r.uid));
+        state.selectedRowUids.clear();
+        updateSummaryStats();
+        renderPreviewTable();
+        showToast(`Đã xóa ${count} dòng đã chọn.`, "info");
+      });
+
+      document.getElementById("btnDeleteNotFoundRows").addEventListener("click", () => {
+        const rem = state.matchedRows.filter((r) => r.status !== "Không tìm thấy");
+        const removed = state.matchedRows.length - rem.length;
+        if (!removed) return showToast('Không có dòng "Không tìm thấy" để xóa.', "info");
+        pushUndoSnapshot();
+        state.matchedRows = rem;
+        state.selectedRowUids.clear();
+        updateSummaryStats();
+        renderPreviewTable();
+        showToast(`Đã xóa ${removed} học phần "Không tìm thấy".`, "success");
+      });
+
+      document.getElementById("btnDeleteAllNonEquivRows").addEventListener("click", () => {
+        const rem = state.matchedRows.filter((r) => r.status === "Tương đương" || r.status === "Cần xem xét");
+        const removed = state.matchedRows.length - rem.length;
+        if (!removed) return showToast("Không còn học phần không quy đổi được để xóa.", "info");
+        pushUndoSnapshot();
+        state.matchedRows = rem;
+        state.selectedRowUids.clear();
+        updateSummaryStats();
+        renderPreviewTable();
+        showToast(`Đã xóa ${removed} học phần không quy đổi được.`, "success");
+      });
+
+      document.getElementById("btnUndoEdit").addEventListener("click", () => {
+        if (!state.undoStack.length) return;
+        state.matchedRows = state.undoStack.pop();
+        state.selectedRowUids.clear();
+        updateUndoButton();
+        updateSummaryStats();
+        renderPreviewTable();
+        showToast("Đã hoàn tác thao tác gần nhất.", "info");
+      });
+
+      // Modal Thêm / Gán học phần
+      const addModal = document.getElementById("addCourseModal");
+      const closeAddModal = () => {
+        addModal.classList.add("hidden");
+        addModal.classList.remove("flex");
+      };
+      document.getElementById("btnCloseAddCourseModal").addEventListener("click", closeAddModal);
+      document.getElementById("btnCancelAddCourse").addEventListener("click", closeAddModal);
+      addModal.addEventListener("click", (e) => {
+        if (e.target === addModal) closeAddModal();
+      });
+
+      document.getElementById("quickSelectTranscriptCourse").addEventListener("change", (e) => {
+        const idx = Number(e.target.value);
+        if (isNaN(idx) || !state.transcriptCourses[idx]) return;
+        const c = state.transcriptCourses[idx];
+        document.getElementById("modalOldTenHp").value = c.tenHp;
+        document.getElementById("modalDiem").value = c.score;
+        document.getElementById("modalOldTc").value = c.tcConverted;
+        if (state.isDvhtSystem) document.getElementById("modalOldDvht").value = c.dvhtRaw ?? "";
+      });
+
+      document.getElementById("modalIsElective").addEventListener("change", (e) => {
+        if (e.target.checked) {
+          document.getElementById("modalBatBuoc").value = "";
+          document.getElementById("modalTuChon").value = ELECTIVE_COURSE_TC;
+        }
+      });
+
+      document.getElementById("addCourseForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const diemVal = document.getElementById("modalDiem").value.trim();
+        const statusVal = document.getElementById("modalStatus").value;
+        if ((statusVal === "Tương đương" || statusVal === "Cần xem xét") && diemVal && !isPassingScore(diemVal)) {
+          showToast("Môn học có điểm dưới 5.0 (< 5.0) không đủ điều kiện quy đổi!", "error");
+          return;
+        }
+
+        const isElective = document.getElementById("modalIsElective").checked;
+        const bbRaw = document.getElementById("modalBatBuoc").value;
+        const tcRaw = document.getElementById("modalTuChon").value;
+        const oldTcRaw = document.getElementById("modalOldTc").value;
+        const oldDvhtRaw = document.getElementById("modalOldDvht").value;
+
+        const payload = {
+          isSubRow: document.getElementById("modalIsSubRow").checked,
+          oldTenHp: document.getElementById("modalOldTenHp").value.trim(),
+          diem: diemVal,
+          oldTc: oldTcRaw !== "" ? Number(oldTcRaw) : null,
+          oldDvht: state.isDvhtSystem && oldDvhtRaw !== "" ? Number(oldDvhtRaw) : null,
+          maHp: document.getElementById("modalMaHp").value.trim(),
+          newTenHp: document.getElementById("modalNewTenHp").value.trim(),
+          batBuoc: isElective ? null : (bbRaw !== "" ? Number(bbRaw) : null),
+          tuChon: isElective ? ELECTIVE_COURSE_TC : (tcRaw !== "" ? Number(tcRaw) : null),
+          isElective,
+          status: statusVal,
+          note: document.getElementById("modalNote").value.trim(),
+          llctGroupKey: null,
+        };
+
+        pushUndoSnapshot();
+        const posVal = document.getElementById("modalInsertPosition").value;
+        if (posVal.startsWith("ASSIGN:")) {
+          const row = state.matchedRows.find((r) => r.uid === posVal.slice(7));
+          if (row) Object.assign(row, payload);
+          showToast("Đã cập nhật học phần quy đổi.", "success");
+        } else if (posVal.startsWith("AFTER:")) {
+          const idx = state.matchedRows.findIndex((r) => r.uid === posVal.slice(6));
+          const newRow = { uid: nextUid(), ...payload };
+          if (idx !== -1) state.matchedRows.splice(idx + 1, 0, newRow);
+          else state.matchedRows.push(newRow);
+          showToast("Đã chèn học phần quy đổi mới.", "success");
+        } else {
+          state.matchedRows.push({ uid: nextUid(), ...payload });
+          showToast("Đã thêm học phần quy đổi mới.", "success");
+        }
+
+        closeAddModal();
+        updateSummaryStats();
+        renderPreviewTable();
+      });
+
+      // Modal Danh sách môn đã trích xuất
+      const extModal = document.getElementById("extractedTranscriptModal");
+      const closeExtModal = () => {
+        extModal.classList.add("hidden");
+        extModal.classList.remove("flex");
+      };
+      document.getElementById("btnViewExtractedCourses").addEventListener("click", () => {
+        renderExtractedTranscriptTable();
+        extModal.classList.remove("hidden");
+        extModal.classList.add("flex");
+      });
+      document.getElementById("btnCloseExtractedModal").addEventListener("click", closeExtModal);
+      document.getElementById("btnCancelExtractedModal").addEventListener("click", closeExtModal);
+      extModal.addEventListener("click", (e) => {
+        if (e.target === extModal) closeExtModal();
+      });
+      document.getElementById("btnAddExtractedRow").addEventListener("click", () => {
+        state.transcriptCourses.push({
+          maHp: "",
+          tenHp: "",
+          creditsRaw: 2,
+          dvhtRaw: state.isDvhtSystem ? 2 : null,
+          tcConverted: state.isDvhtSystem ? convertDvhtToTc(2) : 2,
+          score: "7.0",
+          isPractical: false,
+        });
+        renderExtractedTranscriptTable();
+      });
+      document.getElementById("btnRematchFromEditedTranscript").addEventListener("click", async () => {
+        state.transcriptCourses = state.transcriptCourses.filter((c) => c.tenHp.trim().length > 0);
+        closeExtModal();
+        await runMatchingForCourses(state.transcriptCourses);
+        renderResultsSection();
+        showToast("Đã đối chiếu lại theo danh sách bảng điểm vừa chỉnh sửa!", "success");
+      });
+
+      // Modal Quy tắc & Lightbox ảnh
+      const rulesModal = document.getElementById("rulesModal");
+      const closeRules = () => {
+        rulesModal.classList.add("hidden");
+        rulesModal.classList.remove("flex");
+      };
+      document.getElementById("btnRulesModal").addEventListener("click", () => {
+        rulesModal.classList.remove("hidden");
+        rulesModal.classList.add("flex");
+      });
+      document.getElementById("btnCloseRulesModal").addEventListener("click", closeRules);
+      rulesModal.addEventListener("click", (e) => {
+        if (e.target === rulesModal) closeRules();
+      });
+
+      const lbModal = document.getElementById("lightboxModal");
+      const closeLb = () => {
+        lbModal.classList.add("hidden");
+        lbModal.classList.remove("flex");
+      };
+      document.getElementById("btnCloseLightbox").addEventListener("click", closeLb);
+      lbModal.addEventListener("click", (e) => {
+        if (e.target === lbModal) closeLb();
+      });
+      document.getElementById("btnLightboxRotateLeft").addEventListener("click", () => {
+        if (state.lightboxIndex >= 0) window.rotateThumbnailImage(state.lightboxIndex, -90);
+      });
+      document.getElementById("btnLightboxRotateRight").addEventListener("click", () => {
+        if (state.lightboxIndex >= 0) window.rotateThumbnailImage(state.lightboxIndex, 90);
+      });
+    });
+  </script>
+</body>
+</html>
